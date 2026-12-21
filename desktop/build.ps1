@@ -1,0 +1,37 @@
+# Build on Windows with JDK 21. Creates a portable application with bundled Java.
+param([switch]$SkipTests)
+$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath $PSScriptRoot
+$build = Join-Path $PSScriptRoot 'build'
+$classes = Join-Path $build 'classes'
+$testClasses = Join-Path $build 'test-classes'
+$input = Join-Path $build 'input'
+$dist = Join-Path $build 'dist'
+foreach ($p in @($classes,$testClasses,$input,$dist)) {
+    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
+    New-Item -ItemType Directory -Path $p | Out-Null
+}
+$sources = @(Get-ChildItem -LiteralPath 'src' -Recurse -Filter '*.java' | ForEach-Object { $_.FullName })
+if ($sources.Count -eq 0) { throw 'Java sources not found.' }
+& javac -encoding UTF-8 --release 17 -d $classes @sources
+if ($LASTEXITCODE -ne 0) { throw 'Java compilation failed.' }
+if (-not $SkipTests) {
+    $tests = @(Get-ChildItem -LiteralPath 'test' -Recurse -Filter '*.java' | ForEach-Object { $_.FullName })
+    & javac -encoding UTF-8 --release 17 -cp $classes -d $testClasses @tests
+    if ($LASTEXITCODE -ne 0) { throw 'Test compilation failed.' }
+    & java '-Djava.awt.headless=true' -cp "$classes;$testClasses" com.jedesign.vector.ProTest (Join-Path $build 'test-results')
+    if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+}
+$jar = Join-Path $input 'JE-Design-Vector-Pro.jar'
+& jar --create --file $jar --main-class com.jedesign.vector.ProApp -C $classes .
+if ($LASTEXITCODE -ne 0) { throw 'JAR creation failed.' }
+& jpackage --type app-image --dest $dist --input $input --name JE-Design-Vector-Pro --main-jar JE-Design-Vector-Pro.jar --main-class com.jedesign.vector.ProApp --app-version 1.0.0 --vendor 'JE DESIGN' --java-options '-Xmx1536m' --add-modules java.desktop
+if ($LASTEXITCODE -ne 0) { throw 'Windows app-image build failed.' }
+$app = Join-Path $dist 'JE-Design-Vector-Pro'
+$exe = Join-Path $app 'JE-Design-Vector-Pro.exe'
+if (-not (Test-Path -LiteralPath $exe)) { throw 'Windows launcher not found.' }
+Copy-Item -LiteralPath 'README-WINDOWS.txt' -Destination $app
+$zip = Join-Path $build 'JE-DESIGN-VECTOR-PRO-WINDOWS.zip'
+if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+Compress-Archive -LiteralPath $app -DestinationPath $zip -CompressionLevel Optimal
+Write-Host "BUILD WINDOWS SUCCESS: $zip"

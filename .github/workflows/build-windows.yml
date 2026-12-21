@@ -1,0 +1,30 @@
+name: Build JE DESIGN VECTOR PRO Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/build-windows.yml'
+permissions:
+  contents: read
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          architecture: x64
+      - name: Compile, test and package desktop
+        shell: pwsh
+        run: ./desktop/build.ps1
+      - name: Upload portable Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: JE-DESIGN-VECTOR-PRO-WINDOWS
+          path: desktop/build/JE-DESIGN-VECTOR-PRO-WINDOWS.zip
+          if-no-files-found: error
