@@ -38,9 +38,13 @@ final class VectorEngine {
         int color;
         boolean visible=true;
         float seamStroke=0;
-        final Commands commands=new Commands();
+        final Commands commands;
         int contours;
-        Layer(int c){color=c;}
+        int alpha=255,outlineColor=0xff000000;
+        float outline=0;
+        float a=1,b=0,c=0,d=1,tx=0,ty=0;
+        Layer(int color){this(color,new Commands());}
+        Layer(int color,Commands commands){this.color=color;this.commands=commands;}
     }
     static final class Result {
         final int width,height;
@@ -53,26 +57,28 @@ final class VectorEngine {
             return s.toString();
         }
         // Stream SVG directly to the output and use relative deltas to keep paths compact.
-        void writeSvg(Appendable s,double mm)throws IOException {
+        void writeSvg(Appendable s,double mm)throws IOException {writeSvg(s,mm,mm*height/width);}
+        void writeSvg(Appendable s,double mm,double heightMm)throws IOException {
             s.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\" width=\"")
-                .append(fmt((float)mm)).append("mm\" height=\"").append(fmt((float)(mm*height/width)))
-                .append("mm\" viewBox=\"0 0 ").append(Integer.toString(width)).append(' ').append(Integer.toString(height)).append("\">\n");
+                .append(fmt((float)mm)).append("mm\" height=\"").append(fmt((float)heightMm))
+                .append("mm\" viewBox=\"0 0 ").append(Integer.toString(width)).append(' ').append(Integer.toString(height)).append("\" preserveAspectRatio=\"none\">\n");
             int i=0;
             for(Layer l:layers){
                 if(!l.visible||l.commands.isEmpty())continue;
                 s.append("<path id=\"warna-").append(Integer.toString(++i)).append("\" fill=\"").append(hex(l.color)).append("\" fill-rule=\"evenodd\"");
-                if(l.seamStroke>0)s.append(" stroke=\"").append(hex(l.color)).append("\" stroke-width=\"").append(fmt(l.seamStroke)).append("\" stroke-linejoin=\"round\" stroke-linecap=\"round\"");
+                if(l.alpha<255)s.append(" fill-opacity=\"").append(Float.toString(l.alpha/255f)).append("\"");
+                if(l.outline>0||l.seamStroke>0)s.append(" stroke=\"").append(hex(l.outline>0?l.outlineColor:l.color)).append("\" stroke-opacity=\"").append(Float.toString(l.alpha/255f)).append("\" stroke-width=\"").append(fmt(l.outline>0?l.outline:l.seamStroke)).append("\" stroke-linejoin=\"round\" stroke-linecap=\"round\"");
                 s.append(" d=\"");
                 Commands a=l.commands;int px=0,py=0;char last=0;
                 for(int j=0;j<a.size();j++){
                     char c=a.type(j);
                     if(c=='Z'){s.append('z');last='z';continue;}
-                    int x=Math.round(a.value(j,0)*100),y=Math.round(a.value(j,1)*100);
+                    int x=Math.round(VectorEdit.x(l,a.value(j,0),a.value(j,1))*100),y=Math.round(VectorEdit.y(l,a.value(j,0),a.value(j,1))*100);
                     if(c=='M'){s.append('M').append(fmt100(x)).append(' ').append(fmt100(y)).append(' ');px=x;py=y;last='M';}
                     else if(c=='L'){
                         if(last!='l')s.append('l');s.append(fmt100(x-px)).append(' ').append(fmt100(y-py)).append(' ');px=x;py=y;last='l';
                     }else if(c=='Q'){
-                        int ex=Math.round(a.value(j,2)*100),ey=Math.round(a.value(j,3)*100);
+                        int ex=Math.round(VectorEdit.x(l,a.value(j,2),a.value(j,3))*100),ey=Math.round(VectorEdit.y(l,a.value(j,2),a.value(j,3))*100);
                         if(last!='q')s.append('q');s.append(fmt100(x-px)).append(' ').append(fmt100(y-py)).append(' ').append(fmt100(ex-px)).append(' ').append(fmt100(ey-py)).append(' ');px=ex;py=ey;last='q';
                     }
                 }
