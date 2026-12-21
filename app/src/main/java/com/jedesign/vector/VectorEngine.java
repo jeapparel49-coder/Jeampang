@@ -1,6 +1,7 @@
 package com.jedesign.vector;
 
 import java.util.*;
+import java.io.*;
 
 /** Local raster-to-contour tracing, with no network or Android dependencies. */
 final class VectorEngine {
@@ -12,10 +13,32 @@ final class VectorEngine {
         final char type; final float[] p;
         Command(char t,float... p){type=t;this.p=p;}
     }
+    // Compact primitive storage; avoids retaining nearly a million Java objects on phones.
+    static final class Commands implements Iterable<Command> {
+        private byte[] types=new byte[64];
+        private float[] values=new float[64*4];
+        private int size;
+        int size(){return size;}
+        boolean isEmpty(){return size==0;}
+        char type(int i){return (char)types[i];}
+        float value(int i,int j){return values[i*4+j];}
+        void add(char c,float... p){
+            if(size==types.length){int n=types.length*2;types=Arrays.copyOf(types,n);values=Arrays.copyOf(values,n*4);}
+            types[size]=(byte)c;
+            for(int j=0;j<p.length;j++)values[4*size+j]=p[j];
+            size++;
+        }
+        @Override public Iterator<Command> iterator(){return new Iterator<Command>(){
+            int i;
+            public boolean hasNext(){return i<size;}
+            public Command next(){if(!hasNext())throw new NoSuchElementException();int j=i++;char c=type(j);int n=c=='Z'?0:c=='Q'?4:2;float[] p=new float[n];for(int k=0;k<n;k++)p[k]=value(j,k);return new Command(c,p);}
+        };}
+    }
     static final class Layer {
         int color;
         boolean visible=true;
-        final ArrayList<Command> commands=new ArrayList<>();
+        float seamStroke=0;
+        final Commands commands=new Commands();
         int contours;
         Layer(int c){color=c;}
     }
@@ -26,73 +49,144 @@ final class VectorEngine {
         int contourCount(){int n=0;for(Layer l:layers)if(l.visible)n+=l.contours;return n;}
         String svg(double mm) {
             StringBuilder s=new StringBuilder();
+            try{writeSvg(s,mm);}catch(IOException impossible){throw new AssertionError(impossible);}
+            return s.toString();
+        }
+        // Stream SVG directly to the output and use relative deltas to keep paths compact.
+        void writeSvg(Appendable s,double mm)throws IOException {
             s.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\" width=\"")
                 .append(fmt((float)mm)).append("mm\" height=\"").append(fmt((float)(mm*height/width)))
-                .append("mm\" viewBox=\"0 0 ").append(width).append(' ').append(height).append("\">\n");
+                .append("mm\" viewBox=\"0 0 ").append(Integer.toString(width)).append(' ').append(Integer.toString(height)).append("\">\n");
             int i=0;
             for(Layer l:layers){
                 if(!l.visible||l.commands.isEmpty())continue;
-                s.append("<path id=\"warna-").append(++i).append("\" fill=\"").append(hex(l.color))
-                    .append("\" fill-rule=\"evenodd\" d=\"");
-                for(Command c:l.commands){
-                    s.append(c.type);
-                    for(float p:c.p)s.append(fmt(p)).append(' ');
+                s.append("<path id=\"warna-").append(Integer.toString(++i)).append("\" fill=\"").append(hex(l.color)).append("\" fill-rule=\"evenodd\"");
+                if(l.seamStroke>0)s.append(" stroke=\"").append(hex(l.color)).append("\" stroke-width=\"").append(fmt(l.seamStroke)).append("\" stroke-linejoin=\"round\" stroke-linecap=\"round\"");
+                s.append(" d=\"");
+                Commands a=l.commands;int px=0,py=0;char last=0;
+                for(int j=0;j<a.size();j++){
+                    char c=a.type(j);
+                    if(c=='Z'){s.append('z');last='z';continue;}
+                    int x=Math.round(a.value(j,0)*100),y=Math.round(a.value(j,1)*100);
+                    if(c=='M'){s.append('M').append(fmt100(x)).append(' ').append(fmt100(y)).append(' ');px=x;py=y;last='M';}
+                    else if(c=='L'){
+                        if(last!='l')s.append('l');s.append(fmt100(x-px)).append(' ').append(fmt100(y-py)).append(' ');px=x;py=y;last='l';
+                    }else if(c=='Q'){
+                        int ex=Math.round(a.value(j,2)*100),ey=Math.round(a.value(j,3)*100);
+                        if(last!='q')s.append('q');s.append(fmt100(x-px)).append(' ').append(fmt100(y-py)).append(' ').append(fmt100(ex-px)).append(' ').append(fmt100(ey-py)).append(' ');px=ex;py=ey;last='q';
+                    }
                 }
                 s.append("\"/>\n");
             }
-            return s.append("</svg>\n").toString();
+            s.append("</svg>\n");
         }
     }
     static String hex(int c){return String.format(Locale.US,"#%06X",c&0xffffff);}
-    static String fmt(float x){
-        long n=Math.round(x*100.0); if(n==0)return "0";
-        boolean neg=n<0; n=Math.abs(n);
-        long frac=n%100;
+    static String fmt(float x){return fmt100(Math.round(x*100));}
+    static String fmt100(int x){
+        if(x==0)return "0";
+        boolean neg=x<0;int n=Math.abs(x),frac=n%100;
         return (neg?"-":"")+(n/100)+(frac==0?"":frac%10==0?"."+(frac/10):"."+(frac<10?"0":"")+frac);
     }
     static int rgb(int r,int g,int b){return 0xff000000|(r<<16)|(g<<8)|b;}
     static int r(int c){return (c>>>16)&255;} static int g(int c){return(c>>>8)&255;} static int b(int c){return c&255;}
     static int dist(int a,int c){int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);return x*x+y*y+z*z;}
     static int nearest(int c,int[] p){int k=0,best=Integer.MAX_VALUE;for(int i=0;i<p.length;i++){int d=dist(c,p[i]);if(d<best){k=i;best=d;}}return k;}
-    static int[] palette(int[] pix,int count) {
-        int[] hist=new int[4096]; long[] rr=new long[4096],gg=new long[4096],bb=new long[4096];
-        for(int c:pix)if((c>>>24)>=32){int k=((r(c)>>4)<<8)|((g(c)>>4)<<4)|(b(c)>>4);hist[k]++;rr[k]+=r(c);gg[k]+=g(c);bb[k]+=b(c);}
-        ArrayList<Integer> keys=new ArrayList<>();int[] cols=new int[4096]; int first=0;
-        for(int k=0;k<4096;k++)if(hist[k]>0){keys.add(k);cols[k]=rgb((int)(rr[k]/hist[k]),(int)(gg[k]/hist[k]),(int)(bb[k]/hist[k]));if(hist[k]>hist[first])first=k;}
-        if(keys.isEmpty())return new int[0];
-        int[] p=new int[Math.min(count,keys.size())];p[0]=cols[first];
+    private static final int BINS=32768;
+    static int bin(int c){return ((r(c)>>3)<<10)|((g(c)>>3)<<5)|(b(c)>>3);}
+    static final class Quantized {
+        final int[] palette,lookup;
+        Quantized(int[] p,int[] l){palette=p;lookup=l;}
+    }
+    // Weighted 5-bit RGB histogram with deterministic farthest-color initialization.
+    // A lookup table avoids 256 distance comparisons per input pixel.
+    static Quantized quantize(int[] pix,int count) {
+        count=Math.max(2,Math.min(256,count));
+        int[] hist=new int[BINS],keys=new int[BINS],cols=new int[BINS],rr=new int[BINS],gg=new int[BINS],bb=new int[BINS];
+        for(int c:pix)if((c>>>24)>=32){int k=bin(c);hist[k]++;rr[k]+=r(c);gg[k]+=g(c);bb[k]+=b(c);}
+        int n=0,first=0;
+        for(int k=0;k<BINS;k++)if(hist[k]>0){
+            keys[n++]=k;cols[k]=rgb(Math.round((float)rr[k]/hist[k]),Math.round((float)gg[k]/hist[k]),Math.round((float)bb[k]/hist[k]));
+            if(hist[k]>hist[first])first=k;
+        }
+        if(n==0)return new Quantized(new int[0],new int[BINS]);
+        int[] p=new int[Math.min(count,n)];p[0]=cols[first];
+        int[] bestDist=new int[BINS];Arrays.fill(bestDist,Integer.MAX_VALUE);
+        double[] weight=new double[BINS];for(int i=0;i<n;i++){int k=keys[i];weight[k]=Math.sqrt(hist[k]);}
         for(int i=1;i<p.length;i++){
             double best=-1;int sel=first;
-            for(int k:keys){int d=Integer.MAX_VALUE;for(int j=0;j<i;j++)d=Math.min(d,dist(cols[k],p[j]));double score=d*Math.sqrt(hist[k]);if(score>best){best=score;sel=k;}}
+            for(int j=0;j<n;j++){int k=keys[j];bestDist[k]=Math.min(bestDist[k],dist(cols[k],p[i-1]));double score=bestDist[k]*weight[k];if(score>best){best=score;sel=k;}}
             p[i]=cols[sel];
         }
-        for(int pass=0;pass<7;pass++){
-            long[] a=new long[p.length],d=new long[p.length],e=new long[p.length],n=new long[p.length];
-            for(int k:keys){int i=nearest(cols[k],p);n[i]+=hist[k];a[i]+=rr[k];d[i]+=gg[k];e[i]+=bb[k];}
-            for(int i=0;i<p.length;i++)if(n[i]>0)p[i]=rgb((int)(a[i]/n[i]),(int)(d[i]/n[i]),(int)(e[i]/n[i]));
+        for(int pass=0;pass<8;pass++){
+            long[] a=new long[p.length],d=new long[p.length],e=new long[p.length],size=new long[p.length];
+            for(int j=0;j<n;j++){int k=keys[j],i=nearest(cols[k],p);size[i]+=hist[k];a[i]+=rr[k];d[i]+=gg[k];e[i]+=bb[k];}
+            for(int i=0;i<p.length;i++)if(size[i]>0)p[i]=rgb((int)((a[i]+size[i]/2)/size[i]),(int)((d[i]+size[i]/2)/size[i]),(int)((e[i]+size[i]/2)/size[i]));
         }
-        return p;
+        int[] lookup=new int[BINS];for(int j=0;j<n;j++){int k=keys[j];lookup[k]=nearest(cols[k],p);}
+        return new Quantized(p,lookup);
+    }
+    // Merge tiny near-color connected regions rather than dropping their area.
+    // High contrast specks such as fine lettering are retained.
+    static int[] mergeTiny(int[] input,int w,int h,int[] pal,int detail,int pass){
+        int[] output=input.clone(),queue=new int[input.length],counts=new int[pal.length],touched=new int[pal.length];
+        boolean[] seen=new boolean[input.length];
+        int maxSize=(pal.length>=192?14:pal.length>=80?8:3)+(detail==0?6:detail==1?3:0);
+        int maxDist=(pal.length>=192?2250:pal.length>=80?1650:1000)+(detail==0?800:detail==1?350:0);
+        for(int k=0;k<input.length;k++){
+            int color=input[k];if(seen[k]||color<0)continue;
+            int tail=1,head=0,nt=0;queue[0]=k;seen[k]=true;
+            while(head<tail){
+                int pos=queue[head++],x=pos%w;
+                for(int dir=0;dir<4;dir++){
+                    int n=dir==0?(x==0?-1:pos-1):dir==1?(x==w-1?-1:pos+1):dir==2?pos-w:pos+w;
+                    if(n<0||n>=input.length)continue;
+                    int nc=input[n];if(nc==color){if(!seen[n]){seen[n]=true;queue[tail++]=n;}}
+                    else if(nc>=0&&tail<=maxSize&&dist(pal[nc],pal[color])<=maxDist){
+                        if(counts[nc]++==0)touched[nt++]=nc;
+                    }
+                }
+            }
+            if(tail<=maxSize&&nt>0){
+                int best=-1;double score=Double.MAX_VALUE;
+                for(int j=0;j<nt;j++){int nc=touched[j];double sc=(dist(pal[nc],pal[color])+150.0)/(1+0.35*Math.min(counts[nc],10));if(sc<score){score=sc;best=nc;}}
+                if(best>=0)for(int j=0;j<tail;j++)output[queue[j]]=best;
+            }
+            for(int j=0;j<nt;j++)counts[touched[j]]=0;
+        }
+        return output;
     }
     static Result trace(int[] pix,int w,int h,int colors,int detail,boolean mono){
         if(w<1||h<1||pix.length!=w*h)throw new IllegalArgumentException("Ukuran gambar tidak valid");
         Result out=new Result(w,h);
-        int[] pal=mono?new int[]{0xff000000,0xffffffff}:palette(pix,colors);
+        Quantized q=mono?null:quantize(pix,colors);
+        int[] pal=mono?new int[]{0xff000000,0xffffffff}:q.palette;
         if(pal.length==0)return out;
         int[] ids=new int[pix.length];
         for(int i=0;i<ids.length;i++){
-            int c=pix[i];ids[i]=(c>>>24)<32?-1:mono?((299*r(c)+587*g(c)+114*b(c)<128000)?0:1):nearest(c,pal);
+            int c=pix[i];ids[i]=(c>>>24)<32?-1:mono?((299*r(c)+587*g(c)+114*b(c)<128000)?0:1):q.lookup[bin(c)];
         }
-        // Reduce isolated color noise only at lower detail; keep transparency unchanged.
-        if(detail<2 && w>2&&h>2){
-            int[] copy=ids.clone(); int[] votes=new int[pal.length];
+        // Remove isolated near-color compression speckles without erasing high-contrast text.
+        if(!mono&&w>2&&h>2){
+            int[] copy=ids.clone();
+            int[] neighbors=new int[8],votes=new int[8];
+            int tolerance=detail==0?1600:detail==1?1150:detail==2?700:440;
             for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++){
                 int k=y*w+x,cur=ids[k];if(cur<0)continue;
-                Arrays.fill(votes,0);
-                for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){int v=ids[k+j*w+i];if(v>=0)votes[v]++;}
-                for(int c=0;c<pal.length;c++)if(votes[c]>=6&&votes[cur]<=2){copy[k]=c;break;}
+                if(ids[k-1]==cur||ids[k+1]==cur||ids[k-w]==cur||ids[k+w]==cur)continue;
+                int count=0,win=-1,high=0;
+                for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+                    if(i==0&&j==0)continue;
+                    int v=ids[k+j*w+i];if(v<0||v==cur||dist(pal[v],pal[cur])>tolerance)continue;
+                    int idx=0;while(idx<count&&neighbors[idx]!=v)idx++;
+                    if(idx==count){neighbors[count]=v;votes[count++]=0;}
+                    if(++votes[idx]>high){high=votes[idx];win=v;}
+                }
+                if(win>=0&&high>=(detail==0?2:3))copy[k]=win;
             }
             ids=copy;
         }
+        if(!mono&&pal.length>8){ids=mergeTiny(ids,w,h,pal,detail,0);if(pal.length>=64)ids=mergeTiny(ids,w,h,pal,detail,1);}
         byte[] edges=new byte[ids.length];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int k=y*w+x,c=ids[k];if(c<0)continue;int f=0;
@@ -102,7 +196,7 @@ final class VectorEngine {
             if(x==0||ids[k-1]!=c)f|=8;
             edges[k]=(byte)f;
         }
-        Layer[] layers=new Layer[pal.length];for(int i=0;i<pal.length;i++)layers[i]=new Layer(pal[i]);
+        Layer[] layers=new Layer[pal.length];for(int i=0;i<pal.length;i++){layers[i]=new Layer(pal[i]);layers[i].seamStroke=mono?0.24f:0.25f;}
         int[] dx={1,0,-1,0},dy={0,1,0,-1};
         int[] ox={0,1,1,0},oy={0,0,1,1};
         int[] turns={1,0,3,2}; int commandCount=0,contourCount=0;
@@ -130,11 +224,11 @@ final class VectorEngine {
                 double area=0;for(int i=0;i<points.size();i++){Point a=points.get(i),b=points.get((i+1)%points.size());area+=a.x*b.y-b.x*a.y;}
                 // Preserve even single-pixel holes and isolated regions at high detail.
                 if(Math.abs(area)<(detail==0?4:detail==1?2:0.9))continue;
-                List<Point> poly=simplifyClosed(points,detail==0?1.1:detail==1?0.65:detail==2?0.35:0.0);
+                List<Point> poly=simplifyClosed(points,detail==0?1.05:detail==1?0.86:detail==2?0.75:0.55);
                 int prev=layers[c].commands.size();
-                appendContour(layers[c],poly,detail>0&&detail<3);
+                appendContour(layers[c],poly,true);
                 commandCount+=layers[c].commands.size()-prev;
-                if(++contourCount>40000||commandCount>300000)throw new IllegalArgumentException("Gambar terlalu rumit. Kurangi detail atau jumlah warna.");
+                if(++contourCount>160000||commandCount>1250000)throw new IllegalArgumentException("Gambar terlalu rumit. Kurangi detail atau jumlah warna.");
             }
         }
         for(Layer l:layers)if(!l.commands.isEmpty())out.layers.add(l);
@@ -176,15 +270,15 @@ final class VectorEngine {
             double len1=Math.hypot(a.x-b.x,a.y-b.y),len2=Math.hypot(c.x-b.x,c.y-b.y);
             double dot=len1*len2==0?-1:((b.x-a.x)*(c.x-b.x)+(b.y-a.y)*(c.y-b.y))/(len1*len2);
             // Round gentle bends; preserve sharp corners and very small contours.
-            double radius=smooth&&n>=5&&(dot>0.15||(dot>=-0.01&&Math.min(len1,len2)<=2&&Math.max(len1,len2)<=8))?Math.min(1.0,Math.min(len1,len2)*0.25):0;
+            double radius=smooth&&n>=5&&(dot>0.15||(dot>=-0.01&&Math.min(len1,len2)<=2&&Math.max(len1,len2)<=8))?Math.min(1.45,Math.min(len1,len2)*0.34):0;
             before[i]=radius==0?b:mix(b,a,(float)(radius/len1));
             after[i]=radius==0?b:mix(b,c,(float)(radius/len2));
         }
-        layer.commands.add(new Command('M',before[0].x,before[0].y));
+        layer.commands.add('M',before[0].x,before[0].y);
         for(int i=0;i<n;i++){
-            if(i>0)layer.commands.add(new Command('L',before[i].x,before[i].y));
-            if(before[i]!=after[i])layer.commands.add(new Command('Q',p.get(i).x,p.get(i).y,after[i].x,after[i].y));
+            if(i>0)layer.commands.add('L',before[i].x,before[i].y);
+            if(before[i]!=after[i])layer.commands.add('Q',p.get(i).x,p.get(i).y,after[i].x,after[i].y);
         }
-        layer.commands.add(new Command('Z'));layer.contours++;
+        layer.commands.add('Z');layer.contours++;
     }
 }

@@ -25,14 +25,14 @@ public class MainActivity extends Activity {
     private TextView status,colorsLabel,detailLabel,zoomLabel;
     private Spinner mode;
     private SeekBar colors,detail;
-    private Button pick,trace,original,vector,svg,pdf,png,manual,finish,undo;
+    private Button pick,trace,original,vector,svg,pdf,png,pdfOriginal,manual,finish,undo;
     private LinearLayout palette;
     private Preview preview;
     private EditText widthMm;
     private boolean showingVector, busy, drawing;
     private float zoom=1,panX=0,panY=0;
     private int manualColor=0xff141b2d;
-    private static final int PICK=101, SVG=102, PDF=103, PNG=104;
+    private static final int PICK=101, SVG=102, PDF=103, PNG=104, PDF_ORIGINAL=105;
 
     @Override public void onCreate(Bundle state){super.onCreate(state);buildUi();}
     private int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
@@ -48,11 +48,11 @@ public class MainActivity extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(12),dp(12),dp(12),dp(24));scroll.addView(page);setContentView(scroll);
         TextView title=label("JE DESIGN VECTOR",24,TEXT);bold(title);page.addView(title);
-        page.addView(label("Studio tracing kontur · V2",12,MUTED));
+        page.addView(label("Studio tracing kontur · V3",12,MUTED));
         pick=action("Buka gambar JPG / PNG / WEBP");page.addView(pick);pick.setOnClickListener(v->pickImage());
         LinearLayout tabs=row(page);original=btn("Asli");vector=btn("Vektor");weight(tabs,original);weight(tabs,vector);
-        original.setOnClickListener(v->{if(source!=null){drawing=false;draft.clear();showingVector=false;resetZoom();refresh();}});
-        vector.setOnClickListener(v->{if(result!=null){drawing=false;draft.clear();showingVector=true;resetZoom();refresh();}});
+        original.setOnClickListener(v->{if(source!=null){drawing=false;draft.clear();showingVector=false;refresh();}});
+        vector.setOnClickListener(v->{if(result!=null){drawing=false;draft.clear();showingVector=true;refresh();}});
         preview=new Preview();int available=(int)(getResources().getDisplayMetrics().heightPixels/getResources().getDisplayMetrics().density*0.40f);
         page.addView(preview,new LinearLayout.LayoutParams(-1,dp(Math.max(245,Math.min(420,available)))));
         LinearLayout zoomRow=row(page);Button minus=btn("−"),plus=btn("+"),fit=btn("Pas layar");
@@ -67,12 +67,16 @@ public class MainActivity extends Activity {
             @Override public View getDropDownView(int pos,View view,android.view.ViewGroup parent){TextView t=(TextView)super.getDropDownView(pos,view,parent);t.setTextColor(0xff111827);return t;}
         };
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);mode.setAdapter(adapter);mode.setBackgroundTintList(ColorStateList.valueOf(MUTED));page.addView(mode);
-        colorsLabel=label("Jumlah warna: 8",13,TEXT);page.addView(colorsLabel);
-        colors=new SeekBar(this);colors.setMax(30);colors.setProgress(6);page.addView(colors);
-        detailLabel=label("Detail: Seimbang",13,TEXT);page.addView(detailLabel);
-        detail=new SeekBar(this);detail.setMax(3);detail.setProgress(1);page.addView(detail);
+        colorsLabel=label("Jumlah warna: 128",13,TEXT);page.addView(colorsLabel);
+        colors=new SeekBar(this);colors.setMax(254);colors.setProgress(126);page.addView(colors);
+        LinearLayout presets=row(page);
+        for(int n:new int[]{16,64,128,256}){
+            Button b=btn(Integer.toString(n));weight(presets,b);b.setOnClickListener(v->{if(!busy)colors.setProgress(n-2);});
+        }
+        detailLabel=label("Detail: Maksimum (halus)",13,TEXT);page.addView(detailLabel);
+        detail=new SeekBar(this);detail.setMax(3);detail.setProgress(3);page.addView(detail);
         colors.setOnSeekBarChangeListener(listener(()->colorsLabel.setText("Jumlah warna: "+(colors.getProgress()+2))));
-        detail.setOnSeekBarChangeListener(listener(()->detailLabel.setText("Detail: "+new String[]{"Ringan","Seimbang","Tinggi","Maksimum"}[detail.getProgress()])));
+        detail.setOnSeekBarChangeListener(listener(()->detailLabel.setText("Detail: "+new String[]{"Ringan","Seimbang","Tinggi (halus)","Maksimum (halus)"}[detail.getProgress()])));
         trace=action("Ubah menjadi vektor");page.addView(trace);trace.setOnClickListener(v->startTrace());
         section(page,"Edit warna / tracing manual");
         HorizontalScrollView sc=new HorizontalScrollView(this);palette=new LinearLayout(this);palette.setOrientation(LinearLayout.HORIZONTAL);sc.addView(palette);page.addView(sc);
@@ -85,10 +89,12 @@ public class MainActivity extends Activity {
         LinearLayout sizeRow=row(page);sizeRow.addView(label("Lebar cetak (mm)  ",13,TEXT));
         widthMm=new EditText(this);widthMm.setSingleLine(true);widthMm.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);widthMm.setTextColor(TEXT);widthMm.setText("210");weight(sizeRow,widthMm);
         LinearLayout ex=row(page);svg=action("SVG");pdf=action("PDF");png=btn("PNG");weight(ex,svg);weight(ex,pdf);weight(ex,png);
-        svg.setOnClickListener(v->export(SVG,"image/svg+xml","JE-DESIGN-V2.svg"));
-        pdf.setOnClickListener(v->export(PDF,"application/pdf","JE-DESIGN-V2.pdf"));
-        png.setOnClickListener(v->export(PNG,"image/png","JE-DESIGN-V2.png"));
-        page.addView(label("SVG/PDF: kontur vektor · PNG: pratinjau gambar. Proses dilakukan di perangkat.",11,MUTED));
+        svg.setOnClickListener(v->export(SVG,"image/svg+xml","JE-DESIGN-V3.svg"));
+        pdf.setOnClickListener(v->export(PDF,"application/pdf","JE-DESIGN-V3.pdf"));
+        png.setOnClickListener(v->export(PNG,"image/png","JE-DESIGN-V3.png"));
+        pdfOriginal=btn("PDF gambar asli (raster)");page.addView(pdfOriginal);
+        pdfOriginal.setOnClickListener(v->export(PDF_ORIGINAL,"application/pdf","JE-DESIGN-ASLI.pdf"));
+        page.addView(label("SVG/PDF: kontur vektor. PDF gambar asli: mempertahankan gradasi raster sumber, bukan vektor. PNG: pratinjau. Proses lokal.",11,MUTED));
         refresh();
     }
     private SeekBar.OnSeekBarChangeListener listener(Runnable r){return new SeekBar.OnSeekBarChangeListener(){
@@ -99,7 +105,8 @@ public class MainActivity extends Activity {
     private void refresh(){
         boolean has=source!=null,hasResult=result!=null&&!result.layers.isEmpty();
         pick.setEnabled(!busy);trace.setEnabled(has&&!busy&&!drawing);original.setEnabled(has&&!busy);vector.setEnabled(hasResult&&!busy);
-        svg.setEnabled(hasResult&&!busy&&!drawing);pdf.setEnabled(hasResult&&!busy&&!drawing);png.setEnabled(hasResult&&!busy&&!drawing);
+        colors.setEnabled(!busy);detail.setEnabled(!busy);mode.setEnabled(!busy);
+        svg.setEnabled(hasResult&&!busy&&!drawing);pdf.setEnabled(hasResult&&!busy&&!drawing);png.setEnabled(hasResult&&!busy&&!drawing);pdfOriginal.setEnabled(has&&!busy&&!drawing);
         manual.setEnabled(has&&!busy);manual.setText(drawing?"Batal manual":"Gambar manual");
         finish.setEnabled(drawing&&draft.size()>=3);undo.setEnabled(!busy&&!drawing&&hasManual());
         original.setBackgroundTintList(ColorStateList.valueOf(!showingVector?TEAL:PANEL));vector.setBackgroundTintList(ColorStateList.valueOf(showingVector?TEAL:PANEL));
@@ -126,14 +133,31 @@ public class MainActivity extends Activity {
         busy=true;status.setText("Sedang menelusuri kontur…");refresh();
         new Thread(()->{
             try {
-                int max=new int[]{340,600,850,1100}[d];float k=Math.min(1f,(float)max/Math.max(input.getWidth(),input.getHeight()));
-                int w=Math.max(1,Math.round(input.getWidth()*k)),h=Math.max(1,Math.round(input.getHeight()*k));
-                Bitmap work=Bitmap.createScaledBitmap(input,w,h,true);int[] pixels=new int[w*h];work.getPixels(pixels,0,w,0,0,w,h);if(work!=input)work.recycle();
-                VectorEngine.Result v=VectorEngine.trace(pixels,w,h,n,d,bw);
+                int max=new int[]{600,1100,1700,2400}[d];
+                float k=Math.min(1f,(float)max/Math.max(input.getWidth(),input.getHeight()));
+                k=Math.min(k,(float)Math.sqrt(1800000.0/(input.getWidth()*(double)input.getHeight())));
+                VectorEngine.Result computed=null;
+                int usedW=0,usedH=0;boolean reduced=false;
+                for(int attempt=0;attempt<3;attempt++){
+                    int w=Math.max(1,Math.round(input.getWidth()*k)),h=Math.max(1,Math.round(input.getHeight()*k));
+                    Bitmap work=Bitmap.createScaledBitmap(input,w,h,true);
+                    try{
+                        int[] pixels=new int[w*h];work.getPixels(pixels,0,w,0,0,w,h);
+                        computed=VectorEngine.trace(pixels,w,h,n,d,bw);usedW=w;usedH=h;break;
+                    }catch(IllegalArgumentException ex){
+                        if(attempt==2||!String.valueOf(ex.getMessage()).contains("terlalu rumit"))throw ex;
+                        k*=0.76f;reduced=true;
+                    }finally{if(work!=input)work.recycle();}
+                }
+                if(computed==null)throw new IllegalStateException("Tidak ada hasil tracing");
+                final VectorEngine.Result v=computed; final int fw=usedW,fh=usedH;final boolean adjusted=reduced;
+                final ArrayList<Path> paths=new ArrayList<>(v.layers.size());
+                for(VectorEngine.Layer l:v.layers)paths.add(makePath(l));
                 runOnUiThread(()->{
                     if(isFinishing()||isDestroyed())return;
-                    result=v;manualLayers.clear();showingVector=true;busy=false;resetZoom();rebuild();
-                    status.setText(v.layers.isEmpty()?"Tidak ada bidang warna. Coba gambar lain.":"Selesai: "+v.layers.size()+" bidang warna · "+v.contourCount()+" kontur.");
+                    result=v;manualLayers.clear();showingVector=true;draft.clear();busy=false;resetZoom();
+                    rendered.clear();rendered.addAll(paths);renderPalette();
+                    status.setText(v.layers.isEmpty()?"Tidak ada bidang warna. Coba gambar lain.":"Selesai: "+v.layers.size()+" warna · "+v.contourCount()+" kontur · "+fw+" × "+fh+" px"+(adjusted?" (ukuran diperkecil otomatis)":""));
                     refresh();
                 });
             } catch(Exception | OutOfMemoryError e){runOnUiThread(()->{busy=false;status.setText("Konversi gagal. Coba detail lebih rendah. "+e.getMessage());refresh();});}
@@ -141,30 +165,41 @@ public class MainActivity extends Activity {
     }
     private Path makePath(VectorEngine.Layer l){
         Path p=new Path();p.setFillType(Path.FillType.EVEN_ODD);
-        for(VectorEngine.Command c:l.commands){
-            float[] a=c.p;switch(c.type){case 'M':p.moveTo(a[0],a[1]);break;case 'L':p.lineTo(a[0],a[1]);break;case 'Q':p.quadTo(a[0],a[1],a[2],a[3]);break;case 'Z':p.close();break;}
+        VectorEngine.Commands a=l.commands;
+        for(int i=0;i<a.size();i++){
+            switch(a.type(i)){case 'M':p.moveTo(a.value(i,0),a.value(i,1));break;case 'L':p.lineTo(a.value(i,0),a.value(i,1));break;case 'Q':p.quadTo(a.value(i,0),a.value(i,1),a.value(i,2),a.value(i,3));break;case 'Z':p.close();break;}
         }return p;
     }
     private void rebuild(){
-        rendered.clear();palette.removeAllViews();
-        if(result==null)return;
-        for(VectorEngine.Layer l:result.layers){
-            rendered.add(makePath(l));
+        rendered.clear();if(result!=null)for(VectorEngine.Layer l:result.layers)rendered.add(makePath(l));
+        renderPalette();preview.invalidate();
+    }
+    private void renderPalette(){
+        palette.removeAllViews();if(result==null)return;
+        Button all=btn("Semua warna ("+result.layers.size()+")");palette.addView(all);
+        all.setOnClickListener(v->{if(!busy&&!drawing)choosePalette();});
+        for(int i=0;i<Math.min(result.layers.size(),12);i++){
+            final VectorEngine.Layer l=result.layers.get(i);
             Button b=btn(VectorEngine.hex(l.color)+(l.visible?"":" ×"));b.setTextColor(Color.WHITE);
             b.setBackgroundTintList(ColorStateList.valueOf(l.color));
             if((VectorEngine.r(l.color)*299+VectorEngine.g(l.color)*587+VectorEngine.b(l.color)*114)>150000)b.setTextColor(Color.BLACK);
             palette.addView(b);b.setOnClickListener(v->{if(!busy&&!drawing)editColor(l);});
         }
-        preview.invalidate();
+    }
+    private void choosePalette(){
+        if(result==null||result.layers.isEmpty())return;
+        String[] items=new String[result.layers.size()];
+        for(int i=0;i<items.length;i++){VectorEngine.Layer l=result.layers.get(i);items[i]=(i+1)+". "+VectorEngine.hex(l.color)+(l.visible?"":" (tersembunyi)");}
+        new AlertDialog.Builder(this).setTitle("Pilih warna vektor").setItems(items,(d,i)->editColor(result.layers.get(i))).setNegativeButton("Tutup",null).show();
     }
     private EditText hexInput(int color){EditText input=new EditText(this);input.setSingleLine(true);input.setText(VectorEngine.hex(color));input.setSelectAllOnFocus(true);return input;}
     private void editColor(VectorEngine.Layer l){
         EditText in=hexInput(l.color);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Ubah warna (kode HEX)").setView(in).setNegativeButton("Batal",null)
-            .setNeutralButton(l.visible?"Sembunyikan":"Tampilkan",(d,w)->{l.visible=!l.visible;rebuild();refresh();})
+            .setNeutralButton(l.visible?"Sembunyikan":"Tampilkan",(d,w)->{l.visible=!l.visible;renderPalette();refresh();})
             .setPositiveButton("Terapkan",null).create();
         dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
-            try{String s=in.getText().toString().trim();if(!s.matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException();l.color=Color.parseColor(s);rebuild();refresh();dialog.dismiss();}
+            try{String s=in.getText().toString().trim();if(!s.matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException();l.color=Color.parseColor(s);renderPalette();refresh();dialog.dismiss();}
             catch(Exception e){in.setError("Gunakan format #RRGGBB");}
         }));dialog.show();
     }
@@ -190,16 +225,21 @@ public class MainActivity extends Activity {
     private void undoManual(){if(hasManual()){result.layers.remove(manualLayers.remove(manualLayers.size()-1));status.setText("Bentuk manual terakhir dihapus.");rebuild();refresh();}}
     private void drawVector(Canvas c){
         if(result==null)return;
-        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setStyle(Paint.Style.FILL);
-        for(int i=0;i<result.layers.size();i++){VectorEngine.Layer l=result.layers.get(i);if(!l.visible)continue;paint.setColor(l.color);c.drawPath(rendered.get(i),paint);}
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setStrokeJoin(Paint.Join.ROUND);paint.setStrokeCap(Paint.Cap.ROUND);
+        for(int i=0;i<result.layers.size();i++){
+            VectorEngine.Layer l=result.layers.get(i);if(!l.visible)continue;
+            paint.setStyle(l.seamStroke>0?Paint.Style.FILL_AND_STROKE:Paint.Style.FILL);
+            paint.setStrokeWidth(l.seamStroke);paint.setColor(l.color);c.drawPath(rendered.get(i),paint);
+        }
     }
     private int docWidth=595,docHeight=842;
     private double exportMm=210;
     private void export(int request,String type,String name){
-        if(result==null||busy||drawing)return;
+        if(busy||drawing||(request==PDF_ORIGINAL?source==null:result==null))return;
         try{
             double mm=Double.parseDouble(widthMm.getText().toString().trim().replace(',','.'));
-            double h=mm*result.height/result.width;if(!Double.isFinite(mm)||mm<1||mm>5000||h<1||h>5000)throw new IllegalArgumentException();
+            double h=mm*(request==PDF_ORIGINAL?(double)source.getHeight()/source.getWidth():(double)result.height/result.width);if(!Double.isFinite(mm)||mm<1||mm>5000||h<1||h>5000)throw new IllegalArgumentException();
             exportMm=mm;docWidth=Math.max(1,(int)Math.round(mm/25.4*72));docHeight=Math.max(1,(int)Math.round(h/25.4*72));
         }catch(Exception e){widthMm.setError("Lebar dan tinggi harus 1–5000 mm");return;}
         Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(type);i.putExtra(Intent.EXTRA_TITLE,name);startActivityForResult(i,request);
@@ -212,23 +252,36 @@ public class MainActivity extends Activity {
                 Bitmap b=readImage(uri);if(b==null)throw new IOException("Format tidak bisa dibaca");
                 source=b;result=null;manualLayers.clear();draft.clear();showingVector=false;drawing=false;resetZoom();rebuild();
                 status.setText("Gambar siap: "+b.getWidth()+" × "+b.getHeight()+" px");refresh();
-            }else if(result!=null&&(req==SVG||req==PDF||req==PNG)){
-                try(OutputStream out=getContentResolver().openOutputStream(uri,"w")){
-                    if(out==null)throw new IOException("Lokasi penyimpanan tidak dapat dibuka");
-                    if(req==SVG)out.write(result.svg(exportMm).getBytes(StandardCharsets.UTF_8));
-                    else if(req==PDF){
-                        PdfDocument doc=new PdfDocument();try{
-                            PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(docWidth,docHeight,1).create());
-                            Canvas c=page.getCanvas();c.save();c.scale((float)docWidth/result.width,(float)docHeight/result.height);drawVector(c);c.restore();doc.finishPage(page);doc.writeTo(out);
-                        }finally{doc.close();}
-                    }else {
-                        float k=2000f/Math.max(result.width,result.height);int w=Math.max(1,Math.round(result.width*k)),h=Math.max(1,Math.round(result.height*k));
-                        Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);try{Canvas c=new Canvas(b);c.scale((float)w/result.width,(float)h/result.height);drawVector(c);if(!b.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("PNG gagal dibuat");}finally{b.recycle();}
-                    }
-                }
-                status.setText((req==SVG?"SVG vektor":req==PDF?"PDF vektor":"PNG")+" berhasil disimpan.");
+            }else if((result!=null&&(req==SVG||req==PDF||req==PNG))||(source!=null&&req==PDF_ORIGINAL)){
+                saveFile(uri,req);
             }
         }catch(Exception|OutOfMemoryError e){status.setText("Kesalahan file: "+e.getMessage());}
+    }
+    private void saveFile(Uri uri,int req){
+        busy=true;status.setText("Sedang menyimpan file…");refresh();
+        new Thread(()->{
+            String message;
+            try(OutputStream out=getContentResolver().openOutputStream(uri,"w")){
+                if(out==null)throw new IOException("Lokasi penyimpanan tidak dapat dibuka");
+                if(req==SVG){
+                    BufferedWriter writer=new BufferedWriter(new OutputStreamWriter(out,StandardCharsets.UTF_8),65536);
+                    result.writeSvg(writer,exportMm);writer.flush();
+                }else if(req==PDF||req==PDF_ORIGINAL){
+                    PdfDocument doc=new PdfDocument();try{
+                        PdfDocument.Page page=doc.startPage(new PdfDocument.PageInfo.Builder(docWidth,docHeight,1).create());
+                        Canvas c=page.getCanvas();c.save();
+                        if(req==PDF_ORIGINAL){Paint p=new Paint(Paint.FILTER_BITMAP_FLAG);c.drawBitmap(source,null,new RectF(0,0,docWidth,docHeight),p);}
+                        else{c.scale((float)docWidth/result.width,(float)docHeight/result.height);drawVector(c);}
+                        c.restore();doc.finishPage(page);doc.writeTo(out);
+                    }finally{doc.close();}
+                }else {
+                    float k=2000f/Math.max(result.width,result.height);int w=Math.max(1,Math.round(result.width*k)),h=Math.max(1,Math.round(result.height*k));
+                    Bitmap b=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);try{Canvas c=new Canvas(b);c.scale((float)w/result.width,(float)h/result.height);drawVector(c);if(!b.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("PNG gagal dibuat");}finally{b.recycle();}
+                }
+                message=(req==SVG?"SVG vektor":req==PDF?"PDF vektor":req==PDF_ORIGINAL?"PDF gambar asli (raster)":"PNG")+" berhasil disimpan.";
+            }catch(Exception|OutOfMemoryError e){message="Gagal menyimpan: "+e.getMessage();}
+            final String msg=message;runOnUiThread(()->{if(isFinishing()||isDestroyed())return;busy=false;status.setText(msg);refresh();});
+        }).start();
     }
     private class Preview extends View {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
