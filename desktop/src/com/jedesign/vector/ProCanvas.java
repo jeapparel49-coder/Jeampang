@@ -12,8 +12,19 @@ final class ProCanvas extends JComponent {
     double zoom=1,panX=0,panY=0,sx=1,sy=1,ox,oy;
     boolean showOriginal=false,sharp=false,space=false,rendering=false;
     BufferedImage preview;
-    int generation=0,previewW=0,previewH=0;
+    volatile int generation=0,viewVersion=0;
+    int previewW=0,previewH=0,sharpVersion=-1;
+    boolean basePending=false,sharpPending=false,simple=true;
+    BufferedImage sharpPreview;
     SwingWorker<BufferedImage,Void> job;
+    final javax.swing.Timer sharpTimer;
+    private static final TexturePaint CHECKER=checker();
+    private static TexturePaint checker(){
+        BufferedImage b=new BufferedImage(24,24,BufferedImage.TYPE_INT_RGB);
+        Graphics2D g=b.createGraphics();g.setColor(Color.WHITE);g.fillRect(0,0,24,24);
+        g.setColor(new Color(0xffe9edf1));g.fillRect(12,0,12,12);g.fillRect(0,12,12,12);g.dispose();
+        return new TexturePaint(b,new Rectangle(0,0,24,24));
+    }
     enum Tool{SELECT,PAN,NODES,POLYGON}
     Tool tool=Tool.SELECT;
     final ArrayList<VectorEngine.Point> draft=new ArrayList<>();
@@ -23,6 +34,8 @@ final class ProCanvas extends JComponent {
     private int nodeCommand=-1,nodePair=-1;
     private float nodeX,nodeY;
     private final IdentityHashMap<VectorEngine.Layer,Path2D.Float> pathCache=new IdentityHashMap<>();
+    private VectorEngine.Layer boundsLayer;
+    private Rectangle2D boundsCache;
 
     ProCanvas(ProApp app){
         this.app=app;setOpaque(true);setBackground(new Color(0xff202a36));setFocusable(true);
@@ -34,6 +47,9 @@ final class ProCanvas extends JComponent {
             public void mouseWheelMoved(MouseWheelEvent e){zoomAt(Math.pow(1.15,-e.getPreciseWheelRotation()),e.getX(),e.getY());}
         };
         addMouseListener(mouse);addMouseMotionListener(mouse);addMouseWheelListener(mouse);
+        sharpTimer=new javax.swing.Timer(220,e->{if(sharp&&!showOriginal&&!simple){sharpPending=true;startRender();}});
+        sharpTimer.setRepeats(false);
+        addComponentListener(new ComponentAdapter(){public void componentResized(ComponentEvent e){viewChanged();}});
         addKeyListener(new KeyAdapter(){
             public void keyPressed(KeyEvent e){if(e.getKeyCode()==KeyEvent.VK_SPACE){space=true;setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));}
                 if(e.getKeyCode()==KeyEvent.VK_ENTER&&tool==Tool.POLYGON)finishPolygon();
@@ -47,12 +63,17 @@ final class ProCanvas extends JComponent {
         if(t!=Tool.POLYGON)draft.clear();
         tool=t;cursor();app.toolChanged();repaint();
     }
-    void fit(){zoom=1;panX=panY=0;app.updateZoom();repaint();}
-    void displayMode(boolean original){showOriginal=original;repaint();}
+    void fit(){zoom=1;panX=panY=0;app.updateZoom();viewChanged();}
+    void displayMode(boolean original){if(showOriginal!=original){showOriginal=original;viewChanged();}else repaint();}
+    void setSharp(boolean value){sharp=value;viewChanged();}
+    void viewChanged(){
+        viewVersion++;sharpPreview=null;sharpVersion=-1;sharpPending=false;sharpTimer.stop();
+        if(sharp&&!showOriginal&&!simple)sharpTimer.restart();repaint();
+    }
     void zoomAt(double factor,double px,double py){
         geometry();double wx=(px-ox)/sx,wy=(py-oy)/sy;
         zoom=Math.max(.2,Math.min(30,zoom*factor));geometry();panX+=px-(ox+wx*sx);panY+=py-(oy+wy*sy);
-        app.updateZoom();repaint();
+        app.updateZoom();viewChanged();
     }
     void geometry(){
         ProDocument d=app.doc;double mm=Math.min(Math.max(1,getWidth()-62)/d.widthMm,Math.max(1,getHeight()-62)/d.heightMm)*zoom;
@@ -63,52 +84,103 @@ final class ProCanvas extends JComponent {
     float wy(double y){return(float)((y-oy)/sy);}
     boolean inside(float x,float y){return x>=0&&x<=app.doc.result.width&&y>=0&&y<=app.doc.result.height;}
     Path2D.Float path(VectorEngine.Layer l){return pathCache.computeIfAbsent(l,ProDocument::path);}
+    private Rectangle2D selectionBounds(VectorEngine.Layer l){
+        if(boundsLayer!=l){
+            VectorEdit.Box b=VectorEdit.bounds(l);
+            boundsCache=new Rectangle2D.Float(b.left,b.top,Math.max(0,b.right-b.left),Math.max(0,b.bottom-b.top));
+            boundsLayer=l;
+        }
+        return boundsCache;
+    }
     void changed(){
-        int g=++generation;pathCache.keySet().retainAll(app.doc.result.layers);
-        if(job!=null)job.cancel(true);
+        generation++;pathCache.clear();boundsLayer=null;boundsCache=null;
+        VectorEngine.Result r=app.doc.result;
+        long commands=0;for(VectorEngine.Layer l:r.layers)if(l.visible)commands+=l.commands.size();
+        simple=r.layers.size()<=24&&commands<=3000;
+        if(simple||previewW!=r.width||previewH!=r.height)preview=null;
+        basePending=!simple;rendering=basePending;
+        viewChanged();startRender();
+    }
+    // Only one expensive preview renderer at a time. Rapid edits invalidate the
+    // old snapshot; intermediate requests are coalesced to the latest document.
+    private void startRender(){
+        if(job!=null)return;
+        final boolean base=basePending;
+        if(!base&&(!sharpPending||!sharp||showOriginal||simple))return;
+        if(base)basePending=false;else sharpPending=false;
+        final int g=generation,v=viewVersion;
         VectorEngine.Result r=new VectorEngine.Result(app.doc.result.width,app.doc.result.height);r.layers.addAll(app.doc.result.layers);
-        if(r.layers.isEmpty()){preview=null;rendering=false;repaint();return;}
-        if(previewW!=r.width||previewH!=r.height)preview=null;
-        rendering=true;
-        job=new SwingWorker<>(){
+        geometry();final double x=ox,y=oy,scaleX=sx,scaleY=sy;
+        final int cw=Math.max(1,getWidth()),ch=Math.max(1,getHeight());
+        double limit=base?Math.min(1,Math.min(1600.0/Math.max(r.width,r.height),Math.sqrt(1600000.0/((long)r.width*r.height)))):
+            Math.min(1,Math.min(2560.0/Math.max(cw,ch),Math.sqrt(3200000.0/((long)cw*ch))));
+        final int w=Math.max(1,(int)Math.round((base?r.width:cw)*limit)),h=Math.max(1,(int)Math.round((base?r.height:ch)*limit));
+        job=new SwingWorker<>() {
             protected BufferedImage doInBackground(){
-                float k=(float)Math.min(1,Math.min(2000.0/Math.max(r.width,r.height),Math.sqrt(2500000.0/((long)r.width*r.height))));
-                int w=Math.max(1,Math.round(r.width*k)),h=Math.max(1,Math.round(r.height*k));
-                BufferedImage b=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);Graphics2D c=b.createGraphics();
-                try{c.scale(w/(double)r.width,h/(double)r.height);c.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-                    for(VectorEngine.Layer l:r.layers){if(isCancelled())return null;if(l.visible&&l.alpha>0)ProDocument.renderLayer(c,l,ProDocument.path(l));}
-                }finally{c.dispose();}return b;
+                BufferedImage b=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB_PRE);Graphics2D c=b.createGraphics();
+                try{
+                    if(base)c.scale(w/(double)r.width,h/(double)r.height);
+                    else{c.scale(w/(double)cw,h/(double)ch);c.translate(x,y);c.scale(scaleX,scaleY);}
+                    c.clip(new Rectangle2D.Double(0,0,r.width,r.height));
+                    c.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                    for(VectorEngine.Layer l:r.layers){
+                        if(g!=generation||(!base&&v!=viewVersion))return null;
+                        if(l.visible&&l.alpha>0)ProDocument.renderLayer(c,l,ProDocument.path(l));
+                    }
+                }finally{c.dispose();}
+                return b;
             }
             protected void done(){
-                if(g!=generation)return;
-                try{preview=get();previewW=r.width;previewH=r.height;}
-                catch(Exception ex){preview=null;}rendering=false;repaint();
+                job=null;
+                try{
+                    BufferedImage b=get();
+                    if(b!=null&&g==generation){
+                        if(base){preview=b;previewW=r.width;previewH=r.height;}
+                        else if(v==viewVersion&&sharp&&!showOriginal){sharpPreview=b;sharpVersion=v;}
+                    }
+                }catch(Exception ex){if(g==generation)app.status("Pratinjau gagal; coba mode cepat.");}
+                if(base&&g==generation)rendering=false;
+                repaint();startRender();
             }
-        };job.execute();repaint();
+        };job.execute();
+    }
+    // Restrict transformed raster work to source pixels actually visible on the
+    // screen, plus a one-pixel interpolation margin. No giant zoom bitmap.
+    private static void drawVisible(Graphics2D g,BufferedImage b,double x,double y,double w,double h){
+        Rectangle clip=g.getClipBounds();if(clip==null||w<=0||h<=0)return;
+        double ax=w/b.getWidth(),ay=h/b.getHeight();
+        int x0=Math.max(0,(int)Math.floor((clip.getMinX()-x)/ax)-1),y0=Math.max(0,(int)Math.floor((clip.getMinY()-y)/ay)-1);
+        int x1=Math.min(b.getWidth(),(int)Math.ceil((clip.getMaxX()-x)/ax)+1),y1=Math.min(b.getHeight(),(int)Math.ceil((clip.getMaxY()-y)/ay)+1);
+        if(x1<=x0||y1<=y0)return;
+        BufferedImage crop=x0==0&&y0==0&&x1==b.getWidth()&&y1==b.getHeight()?b:b.getSubimage(x0,y0,x1-x0,y1-y0);
+        AffineTransform t=AffineTransform.getTranslateInstance(x+x0*ax,y+y0*ay);t.scale(ax,ay);
+        g.drawImage(crop,t,null);
     }
     @Override protected void paintComponent(Graphics gg){
-        super.paintComponent(gg);Graphics2D g=(Graphics2D)gg.create();geometry();ProDocument d=app.doc;
+        super.paintComponent(gg);Graphics2D g=(Graphics2D)gg.create();
+        // JComponent has no UI delegate to erase its background. Explicitly
+        // clear every clipped paint, otherwise old zoom/pan frames remain.
+        g.setColor(getBackground());g.fillRect(0,0,getWidth(),getHeight());
+        geometry();ProDocument d=app.doc;
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         double w=d.result.width*sx,h=d.result.height*sy;
         Rectangle2D sheet=new Rectangle2D.Double(ox,oy,w,h);
         g.setColor(new Color(0x66000000,true));g.fill(new Rectangle2D.Double(ox+5,oy+7,w,h));
         Shape oldClip=g.getClip();g.clip(sheet);
-        Rectangle visible=g.getClipBounds();
-        if(visible!=null){int tile=12;int x0=(int)Math.floor(visible.getMinX()/tile)*tile,y0=(int)Math.floor(visible.getMinY()/tile)*tile;
-            for(int y=y0;y<visible.getMaxY();y+=tile)for(int x=x0;x<visible.getMaxX();x+=tile){
-                g.setColor(((Math.floorDiv(x,tile)+Math.floorDiv(y,tile))&1)==0?Color.WHITE:new Color(0xffe9edf1));g.fillRect(x,y,tile,tile);
-            }}
-        Graphics2D c=(Graphics2D)g.create();c.translate(ox,oy);c.scale(sx,sy);
-        if(showOriginal&&d.source!=null)c.drawImage(d.source,0,0,d.result.width,d.result.height,null);
-        else if(d.result.layers.isEmpty()&&d.source!=null&&tool==Tool.POLYGON)c.drawImage(d.source,0,0,d.result.width,d.result.height,null);
-        else if(sharp||d.result.layers.size()<24&&d.result.contourCount()<3000){
+        g.setPaint(CHECKER);g.fill(sheet);
+        if(showOriginal&&d.source!=null)drawVisible(g,d.source,ox,oy,w,h);
+        else if(d.result.layers.isEmpty()&&d.source!=null&&tool==Tool.POLYGON)drawVisible(g,d.source,ox,oy,w,h);
+        else if(simple){
+            Graphics2D c=(Graphics2D)g.create();c.translate(ox,oy);c.scale(sx,sy);
             for(VectorEngine.Layer l:d.result.layers)if(l.visible&&l.alpha>0)ProDocument.renderLayer(c,l,path(l));
-        }else if(preview!=null)c.drawImage(preview,0,0,d.result.width,d.result.height,null);
-        c.dispose();g.setClip(oldClip);g.setColor(new Color(0xff728195));g.draw(sheet);
+            c.dispose();
+        }else if(sharpPreview!=null&&sharpVersion==viewVersion)g.drawImage(sharpPreview,0,0,getWidth(),getHeight(),null);
+        else if(preview!=null)drawVisible(g,preview,ox,oy,w,h);
+        g.setClip(oldClip);g.setColor(new Color(0xff728195));g.draw(sheet);
         VectorEngine.Layer selected=app.active();
         if(!showOriginal&&selected!=null&&selected.visible){
-            Rectangle2D b=path(selected).getBounds2D();g.setColor(new Color(0xff0db7d0));g.setStroke(new BasicStroke(1.35f,0,0,10,new float[]{5,4},0));
+            Rectangle2D b=selectionBounds(selected);g.setColor(new Color(0xff0db7d0));g.setStroke(new BasicStroke(1.35f,0,0,10,new float[]{5,4},0));
             Rectangle2D sel=new Rectangle2D.Double(ox+(b.getX()+dragX)*sx,oy+(b.getY()+dragY)*sy,b.getWidth()*sx,b.getHeight()*sy);g.draw(sel);
             g.setStroke(new BasicStroke(1));if(tool==Tool.NODES&&app.canNodes(selected)){
                 VectorEngine.Commands a=selected.commands;
@@ -133,7 +205,7 @@ final class ProCanvas extends JComponent {
             for(int i=0;i<draft.size();i++){VectorEngine.Point a=draft.get(i);double x=ox+a.x*sx,y=oy+a.y*sy;if(i==0)p.moveTo(x,y);else p.lineTo(x,y);g.fill(new Ellipse2D.Double(x-3,y-3,6,6));}g.draw(p);
         }
         if(d.result.layers.isEmpty()&&d.source==null){g.setColor(new Color(0xff526174));g.setFont(new Font("SansSerif",Font.PLAIN,14));String msg="Buka gambar atau tambahkan grafik";FontMetrics fm=g.getFontMetrics();g.drawString(msg,(float)(getWidth()-fm.stringWidth(msg))/2,(float)getHeight()/2);}
-        if(rendering&&!showOriginal&&!sharp){g.setColor(new Color(0xffa8b6c6));g.setFont(new Font("SansSerif",Font.PLAIN,11));g.drawString("Memperbarui pratinjau…",12,getHeight()-14);}
+        if(rendering&&!showOriginal){g.setColor(new Color(0xffa8b6c6));g.setFont(new Font("SansSerif",Font.PLAIN,11));g.drawString("Memperbarui pratinjau…",12,getHeight()-14);}
         g.dispose();
     }
     private void begin(MouseEvent e){
@@ -160,7 +232,7 @@ final class ProCanvas extends JComponent {
     private void drag(MouseEvent e){
         if(press==null||app.busy)return;
         if(press.distance(e.getPoint())>3)moved=true;
-        if(panDrag){panX+=e.getX()-last.x;panY+=e.getY()-last.y;last=e.getPoint();repaint();return;}
+        if(panDrag){panX+=e.getX()-last.x;panY+=e.getY()-last.y;last=e.getPoint();viewChanged();return;}
         if(objectDrag&&moved){dragX=(float)((e.getX()-press.x)/sx);dragY=(float)((e.getY()-press.y)/sy);repaint();}
         if(tool==Tool.NODES&&nodeCommand>=0&&moved){nodeX=wx(e.getX());nodeY=wy(e.getY());repaint();}
     }

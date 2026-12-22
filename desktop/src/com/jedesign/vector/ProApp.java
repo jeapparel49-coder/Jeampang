@@ -22,7 +22,7 @@ public final class ProApp extends JPanel {
     int selected=-1,newColor=0xff15a8c1;
     final JLabel status=new JLabel("Siap. Buka gambar atau buat grafik baru."),zoomLabel=new JLabel("100%"),summary=new JLabel("Tidak ada objek terpilih"),mediaLabel=new JLabel("210 × 147 mm");
     final JProgressBar progress=new JProgressBar();
-    final JSpinner count=new JSpinner(new SpinnerNumberModel(128,2,256,1));
+    final JSpinner count=new JSpinner(new SpinnerNumberModel(64,2,256,1));
     final JComboBox<String> detail=new JComboBox<>(new String[]{"Ringan","Seimbang","Tinggi","Maksimum"});
     final JCheckBox mono=new JCheckBox("Hitam putih"),sharp=new JCheckBox("Vektor tajam");
     final JToggleButton select=new JToggleButton("Pilih / geser"),pan=new JToggleButton("Pan"),nodes=new JToggleButton("Node"),polygon=new JToggleButton("Kurva manual");
@@ -34,7 +34,7 @@ public final class ProApp extends JPanel {
 
     public ProApp(){
         super(new BorderLayout(0,0));setBackground(BG);doc.heightMm=147;
-        detail.setSelectedIndex(3);
+        detail.setSelectedIndex(1);
         if(count.getEditor() instanceof JSpinner.DefaultEditor){JTextField tf=((JSpinner.DefaultEditor)count.getEditor()).getTextField();tf.setBackground(FIELD);tf.setForeground(TEXT);tf.setCaretColor(TEXT);}
         canvas=new ProCanvas(this);
         add(header(),BorderLayout.NORTH);
@@ -68,7 +68,7 @@ public final class ProApp extends JPanel {
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);p.setBorder(new EmptyBorder(9,14,9,12));
         JPanel branding=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));branding.setOpaque(false);
         JLabel mark=new JLabel("JE");mark.setOpaque(true);mark.setBackground(TEAL);mark.setForeground(Color.WHITE);mark.setHorizontalAlignment(SwingConstants.CENTER);mark.setPreferredSize(new Dimension(37,37));mark.setFont(new Font("SansSerif",Font.BOLD,19));branding.add(mark);
-        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition"));branding.add(names);p.add(branding,BorderLayout.WEST);
+        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 1.1"));branding.add(names);p.add(branding,BorderLayout.WEST);
         JPanel actions=row();actions.setOpaque(false);
         actions.add(button("Baru",()->newDocument()));actions.add(primary("Buka gambar",()->openImage()));actions.add(button("Buka proyek",()->openProject()));actions.add(button("Simpan",()->save(false)));actions.add(primary("Ekspor",()->export()));p.add(actions,BorderLayout.EAST);
         return p;
@@ -106,8 +106,8 @@ public final class ProApp extends JPanel {
         right.add(button("−",()->canvas.zoomAt(1/1.25,canvas.getWidth()/2.,canvas.getHeight()/2.)));right.add(zoomLabel);right.add(button("+",()->canvas.zoomAt(1.25,canvas.getWidth()/2.,canvas.getHeight()/2.)));right.add(button("Pas",()->canvas.fit()));
         tools.add(right);
         p.add(tools,BorderLayout.NORTH);p.add(canvas,BorderLayout.CENTER);
-        JPanel lower=row();lower.setBackground(BG);sharp.addActionListener(e->{canvas.sharp=sharp.isSelected();canvas.repaint();});
-        lower.add(sharp);lower.add(muted("Mode cepat menggunakan pratinjau; ekspor PDF/SVG tetap vektor."));p.add(lower,BorderLayout.SOUTH);return p;
+        JPanel lower=row();lower.setBackground(BG);sharp.addActionListener(e->{canvas.setSharp(sharp.isSelected());});
+        lower.add(sharp);lower.add(muted("Preview cepat · Vektor tajam setelah jeda zoom · PDF/SVG tetap vektor."));p.add(lower,BorderLayout.SOUTH);return p;
     }
     JPanel right(){
         JPanel outer=new JPanel(new BorderLayout(0,0));outer.setPreferredSize(new Dimension(282,500));outer.setBackground(PANEL);
@@ -181,7 +181,7 @@ public final class ProApp extends JPanel {
         if(selected>=doc.result.layers.size())selected=-1;layers.setSelectedIndex(selected);if(selected>=0)layers.ensureIndexIsVisible(selected);updatingList=false;
         mediaLabel.setText(ProExport.f(doc.widthMm)+" × "+ProExport.f(doc.heightMm)+" mm");original.setEnabled(doc.source!=null&&!busy);vector.setEnabled(!busy);
         refreshInspector();updateZoom();
-        if(frame!=null)frame.setTitle("JE DESIGN VECTOR PRO — "+(projectFile!=null?projectFile.getName():"Proyek baru")+(doc.dirty?" *":""));
+        if(frame!=null)frame.setTitle("JE DESIGN VECTOR PRO 1.1 — "+(projectFile!=null?projectFile.getName():"Proyek baru")+(doc.dirty?" *":""));
         if(geometryChanged)canvas.changed();else canvas.repaint();
     }
     void changed(String msg){hasTap=false;canvas.showOriginal=false;vector.setSelected(true);doc.dirty=true;status(msg);refreshAll(true);}
@@ -237,9 +237,11 @@ public final class ProApp extends JPanel {
         async("Menelusuri kontur…",()->ProDocument.trace(source,n,d,bw),r->{doc.setTrace(r);selected=-1;canvas.setTool(ProCanvas.Tool.SELECT);canvas.fit();changed("Konversi selesai · "+r.layers.size()+" warna · "+r.contourCount()+" kontur · "+r.width+" × "+r.height+" px");});
     }
     void split(){VectorEngine.Layer l=active();if(l==null||!hasTap)return;
-        VectorEngine.Layer[] parts=VectorEdit.split(l,tapX,tapY);
-        if(parts==null){status("Bidang sudah tunggal atau tidak bisa dipisah secara aman.");return;}
-        doc.checkpoint();doc.result.layers.set(selected,parts[0]);doc.result.layers.add(++selected,parts[1]);changed("Bidang dipisahkan; lubang ikut dipertahankan.");
+        final float x=tapX,y=tapY;
+        async("Memisahkan bidang…",()->VectorEdit.split(l,x,y),parts->{
+            if(parts==null){status("Bidang sudah tunggal atau tidak bisa dipisah secara aman.");return;}
+            doc.checkpoint();doc.result.layers.set(selected,parts[0]);doc.result.layers.add(++selected,parts[1]);changed("Bidang dipisahkan; lubang ikut dipertahankan.");
+        });
     }
     void fill(){
         VectorEngine.Layer l=active();if(l==null)return;Color color=JColorChooser.showDialog(this,"Warna isi RGB",ProDocument.awt(l.color));if(color==null)return;

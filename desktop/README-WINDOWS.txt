@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 1.0
+JE DESIGN VECTOR PRO - WINDOWS EDITION 1.1
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,7 +9,7 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
-- Buka gambar PNG/JPG/BMP; pilih 16-256 warna, detail, Ubah menjadi vektor.
+- Buka gambar PNG/JPG/BMP; pilih 16-256 warna, detail (default 64/Seimbang), Ubah menjadi vektor.
 - Klik bidang pada kanvas untuk memilih kelompok warna; Pisahkan bidang
   untuk bagian yang disentuh (bukan pemisahan objek semantik).
 - Seret objek terpilih. Scroll untuk zoom, spasi/mouse tengah untuk pan.
@@ -35,7 +35,10 @@ BATASAN V1
   Untuk cetak produksi, periksa warna/profil ICC dan proof di aplikasi/RIP Anda.
 - Gambar sumber dibatasi sampai 2400 px sisi terpanjang dan sekitar 1,8 MP.
 - Pratinjau cepat menggunakan buffer raster; pilihan Vektor tajam menggambar
-  path langsung. PDF dan SVG tetap vektor. Objek kompleks bisa berat.
+  path pada area layar di latar belakang setelah jeda gerakan zoom/pan.
+  PDF dan SVG tetap vektor. Objek kompleks masih bisa memerlukan waktu.
+- V1.1 memperbaiki jejak gambar lama ketika zoom/pan dan mengurangi beban
+  render. Tidak mengubah kualitas tracing untuk pengaturan yang sama.
 - PNG dibatasi 35 MP dan 16000 px per sisi.
 - Pengujian mesin, format proyek, ekspor dan layout desktop headless berhasil
   di Linux; peluncuran EXE aktual memerlukan build serta uji Windows.
