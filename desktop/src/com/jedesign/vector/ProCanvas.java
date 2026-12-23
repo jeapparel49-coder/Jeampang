@@ -115,9 +115,14 @@ final class ProCanvas extends JComponent {
         VectorEngine.Result r=new VectorEngine.Result(app.doc.result.width,app.doc.result.height);r.layers.addAll(app.doc.result.layers);
         geometry();final double x=ox,y=oy,scaleX=sx,scaleY=sy;
         final int cw=Math.max(1,getWidth()),ch=Math.max(1,getHeight());
-        double limit=base?Math.min(1,Math.min(1600.0/Math.max(r.width,r.height),Math.sqrt(1600000.0/((long)r.width*r.height)))):
-            Math.min(1,Math.min(2560.0/Math.max(cw,ch),Math.sqrt(3200000.0/((long)cw*ch))));
-        final int w=Math.max(1,(int)Math.round((base?r.width:cw)*limit)),h=Math.max(1,(int)Math.round((base?r.height:ch)*limit));
+        GraphicsConfiguration gc=getGraphicsConfiguration();
+        AffineTransform device=gc==null?new AffineTransform():gc.getDefaultTransform();
+        double pw=base?r.width:cw*Math.max(1,device.getScaleX());
+        double ph=base?r.height:ch*Math.max(1,device.getScaleY());
+        // Render the viewport at physical screen resolution on HiDPI Windows.
+        // Retain bounded buffers so panning never allocates a huge zoom bitmap.
+        double limit=Math.min(1,Math.min((base?1600.0:4096.0)/Math.max(pw,ph),Math.sqrt((base?1600000.0:6000000.0)/(pw*ph))));
+        final int w=Math.max(1,(int)Math.round(pw*limit)),h=Math.max(1,(int)Math.round(ph*limit));
         job=new SwingWorker<>() {
             protected BufferedImage doInBackground(){
                 BufferedImage b=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB_PRE);Graphics2D c=b.createGraphics();
@@ -220,9 +225,11 @@ final class ProCanvas extends JComponent {
             for(int i=0;i<draft.size();i++){VectorEngine.Point a=draft.get(i);double x=ox+a.x*sx,y=oy+a.y*sy;if(i==0)p.moveTo(x,y);else p.lineTo(x,y);g.fill(new Ellipse2D.Double(x-3,y-3,6,6));}g.draw(p);
         }
         if(d.result.layers.isEmpty()&&d.source==null){g.setColor(new Color(0xff526174));g.setFont(new Font("SansSerif",Font.PLAIN,14));String msg="Buka gambar atau tambahkan grafik";FontMetrics fm=g.getFontMetrics();g.drawString(msg,(float)(getWidth()-fm.stringWidth(msg))/2,(float)getHeight()/2);}
-        if(!showOriginal&&(rendering||sharp&&!simple&&sharpPreview==null&&job!=null)){
-            g.setColor(new Color(0xffa8b6c6));g.setFont(new Font("SansSerif",Font.PLAIN,11));
-            g.drawString(rendering?"Memperbarui pratinjau…":"Mempertajam vektor…",12,getHeight()-14);
+        if(showOriginal&&d.source!=null||!d.result.layers.isEmpty()){
+            String quality=showOriginal?"Asli · raster":simple||sharpPreview!=null&&sharpVersion==viewVersion?"Vektor · tajam":sharp?"Vektor · pratinjau cepat, tunggu tajam…":"Vektor · pratinjau cepat";
+            g.setFont(new Font("SansSerif",Font.PLAIN,11));int tw=g.getFontMetrics().stringWidth(quality);
+            g.setColor(new Color(0xd8202a36,true));g.fillRoundRect(7,getHeight()-30,tw+14,22,8,8);
+            g.setColor(new Color(0xffe6f0fb));g.drawString(quality,14,getHeight()-15);
         }
         g.dispose();
     }

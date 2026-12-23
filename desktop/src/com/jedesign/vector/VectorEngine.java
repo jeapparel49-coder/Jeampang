@@ -100,7 +100,7 @@ final class VectorEngine {
     static int r(int c){return (c>>>16)&255;} static int g(int c){return(c>>>8)&255;} static int b(int c){return c&255;}
     static int dist(int a,int c){int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);return x*x+y*y+z*z;}
     static int nearest(int c,int[] p){int k=0,best=Integer.MAX_VALUE;for(int i=0;i<p.length;i++){int d=dist(c,p[i]);if(d<best){k=i;best=d;}}return k;}
-    enum Profile { CLASSIC, LOGO, PHOTO }
+    enum Profile { CLASSIC, LOGO, PHOTO, PRECISION }
     private static int metric(int a,int c,Profile profile){
         if(profile!=Profile.PHOTO)return dist(a,c);
         int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);
@@ -160,6 +160,7 @@ final class VectorEngine {
         // Keep thin lettering and contrasting detail; photo mode removes only
         // near-tone specks, not dissimilar pixels.
         if(profile==Profile.LOGO){maxSize=detail<=1?3:1;maxDist=detail<=1?650:220;}
+        if(profile==Profile.PRECISION){maxSize=5;maxDist=4000;}
         if(profile==Profile.PHOTO){maxSize=detail<=1?12:6;maxDist=detail<=1?1250:650;}
         for(int k=0;k<input.length;k++){
             int color=input[k];if(seen[k]||color<0)continue;
@@ -202,7 +203,7 @@ final class VectorEngine {
             int[] copy=ids.clone();
             int[] neighbors=new int[8],votes=new int[8];
             int tolerance=detail==0?1600:detail==1?1150:detail==2?700:440;
-            if(profile==Profile.LOGO)tolerance=Math.min(250,tolerance);
+            if(profile==Profile.LOGO||profile==Profile.PRECISION)tolerance=Math.min(250,tolerance);
             if(profile==Profile.PHOTO)tolerance=Math.min(500,tolerance);
             for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++){
                 int k=y*w+x,cur=ids[k];if(cur<0)continue;
@@ -219,7 +220,8 @@ final class VectorEngine {
             }
             ids=copy;
         }
-        if(!mono&&pal.length>8){ids=mergeTiny(ids,w,h,pal,detail,0,profile);if(pal.length>=64&&profile!=Profile.LOGO)ids=mergeTiny(ids,w,h,pal,detail,1,profile);}
+        if(!mono&&pal.length>8){ids=mergeTiny(ids,w,h,pal,detail,0,profile);if(pal.length>=64&&profile!=Profile.LOGO&&profile!=Profile.PRECISION)ids=mergeTiny(ids,w,h,pal,detail,1,profile);}
+        if(profile==Profile.PRECISION&&!mono&&pal.length>2){ids=PrecisionCurve.flattenEdges(ids,w,h,pal);ids=PrecisionCurve.flattenEdges(ids,w,h,pal);ids=mergeTiny(ids,w,h,pal,detail,0,Profile.PRECISION);ids=PrecisionCurve.flattenEdges(ids,w,h,pal);}
         byte[] edges=new byte[ids.length];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int k=y*w+x,c=ids[k];if(c<0)continue;int f=0;
@@ -229,7 +231,7 @@ final class VectorEngine {
             if(x==0||ids[k-1]!=c)f|=8;
             edges[k]=(byte)f;
         }
-        Layer[] layers=new Layer[pal.length];for(int i=0;i<pal.length;i++){layers[i]=new Layer(pal[i]);layers[i].seamStroke=mono?0.24f:0.25f;}
+        Layer[] layers=new Layer[pal.length];for(int i=0;i<pal.length;i++){layers[i]=new Layer(pal[i]);layers[i].seamStroke=profile==Profile.PRECISION&&pal.length>2?1.0f:mono?0.24f:0.25f;}
         int[] dx={1,0,-1,0},dy={0,1,0,-1};
         int[] ox={0,1,1,0},oy={0,0,1,1};
         int[] turns={1,0,3,2}; int commandCount=0,contourCount=0;
@@ -258,11 +260,13 @@ final class VectorEngine {
                 // Preserve even single-pixel holes and isolated regions at high detail.
                 if(Math.abs(area)<(detail==0?4:detail==1?2:0.9))continue;
                 double tolerance=detail==0?1.05:detail==1?0.86:detail==2?0.75:0.55;
-                if(profile==Profile.LOGO)tolerance*=0.75;
+                if(profile==Profile.LOGO||profile==Profile.PRECISION)tolerance*=0.75;
                 if(profile==Profile.PHOTO)tolerance*=0.90;
                 List<Point> poly=simplifyClosed(points,tolerance);
                 int prev=layers[c].commands.size();
-                appendContour(layers[c],poly,true,profile);
+                if(profile==Profile.PRECISION&&!PrecisionCurve.append(layers[c],points,detail,Math.abs(area)*.5)){
+                    appendContour(layers[c],poly,true,Profile.LOGO);
+                }else if(profile!=Profile.PRECISION)appendContour(layers[c],poly,true,profile);
                 commandCount+=layers[c].commands.size()-prev;
                 if(++contourCount>160000||commandCount>1250000)throw new IllegalArgumentException("Gambar terlalu rumit. Kurangi detail atau jumlah warna.");
             }

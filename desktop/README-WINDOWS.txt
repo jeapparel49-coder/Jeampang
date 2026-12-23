@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 1.2
+JE DESIGN VECTOR PRO - WINDOWS EDITION 1.3
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -13,6 +13,10 @@ CARA PAKAI
   Standar (ringan) = sama seperti mesin V1.1, default 64/Seimbang.
   Logo / teks tajam = prioritaskan sudut dan bidang kecil, hingga 256 warna.
   Foto HD = hingga 512 warna, detail Maksimum, opsional Pertegas tepi foto.
+  Kurva presisi = pembersihan warna transisi dan fitting kurva Bezier,
+  terutama logo dan teks. Mulai 64 warna / Maksimum. Mode ini mengutamakan
+  tepi tegas; warna halus, gradasi dan detail fotografi dapat berubah.
+  Gunakan mode Foto HD untuk gambar realistis; mode lama tetap tersedia.
   Klik Ubah menjadi vektor; foto rumit perlu waktu dan memori lebih banyak.
   Mulai 128-256 warna; tambah ke 512 bila ingin detail warna lebih banyak.
 - Klik bidang pada kanvas untuk memilih kelompok warna; Pisahkan bidang
@@ -36,10 +40,13 @@ CARA PAKAI
   diekspor sebagai kurva untuk menjaga bentuk. PNG raster berdasarkan DPI.
   EPS hanya untuk warna solid tanpa transparansi/gradasi pada versi ini.
 
-BATASAN V1.2
+BATASAN V1.3
 - Foto HD tetap merupakan pendekatan bidang warna vektor, bukan restorasi
   foto AI. Foto asli buram tidak akan pulih sempurna. Gradasi linear manual
-  tersedia. Tidak ada OCR/pemulihan font asli.
+  tersedia. Tidak ada OCR/pemulihan font asli. Kurva presisi tetap
+  memperkirakan bentuk sumber; tidak menjamin huruf/foto identik atau
+  semua kontur sempurna. Untuk teks produksi yang benar-benar tajam,
+  ketik ulang dengan tool Tambah teks dan sesuaikan font/ukuran.
 - CMYK adalah masukan yang dikonversi ke RGB, bukan output CMYK terkalibrasi.
   Untuk cetak produksi, periksa warna/profil ICC dan proof di aplikasi/RIP Anda.
 - Impor gambar hingga 4096 px sisi terpanjang dan sekitar 4 MP.
@@ -48,7 +55,10 @@ BATASAN V1.2
   Proyek HD baru mungkin tidak dapat dibuka kembali di V1.1.
 - Pratinjau cepat menggunakan buffer raster; pilihan Vektor tajam menggambar
   path pada area layar di latar belakang setelah jeda gerakan zoom/pan.
-  Kini aktif secara default; matikan opsi Vektor tajam otomatis jika berat.
+  Kini mengikuti resolusi fisik layar HiDPI dalam batas memori.
+  Label "Vektor · tajam" menunjukkan path sudah digambar pada viewport;
+  saat "pratinjau cepat" masih menggunakan buffer. Matikan opsi Vektor
+  tajam otomatis jika berat.
   PDF dan SVG tetap vektor. Objek kompleks masih bisa memerlukan waktu.
 - Perbaikan zoom/pan V1.1 dipertahankan. Mode Standar tetap memakai algoritma V1.1.
 - PNG dibatasi 35 MP dan 16000 px per sisi.
