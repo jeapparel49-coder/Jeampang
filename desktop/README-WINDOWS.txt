@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 1.1
+JE DESIGN VECTOR PRO - WINDOWS EDITION 1.2
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,7 +9,12 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
-- Buka gambar PNG/JPG/BMP; pilih 16-256 warna, detail (default 64/Seimbang), Ubah menjadi vektor.
+- Buka gambar PNG/JPG/BMP. Pilih Mode tracing:
+  Standar (ringan) = sama seperti mesin V1.1, default 64/Seimbang.
+  Logo / teks tajam = prioritaskan sudut dan bidang kecil, hingga 256 warna.
+  Foto HD = hingga 512 warna, detail Maksimum, opsional Pertegas tepi foto.
+  Klik Ubah menjadi vektor; foto rumit perlu waktu dan memori lebih banyak.
+  Mulai 128-256 warna; tambah ke 512 bila ingin detail warna lebih banyak.
 - Klik bidang pada kanvas untuk memilih kelompok warna; Pisahkan bidang
   untuk bagian yang disentuh (bukan pemisahan objek semantik).
 - Seret objek terpilih. Scroll untuk zoom, spasi/mouse tengah untuk pan.
@@ -17,7 +22,10 @@ CARA PAKAI
   transformasi, urutan layer, duplikat, hapus, sembunyikan.
 - Node: pilih objek atau pisahkan bidang kecil terlebih dahulu.
   Geser node dan kontrol kurva; batas 1500 perintah per objek.
-- Tambah grafik: kotak, elips/lingkaran, garis lurus. Tracing manual
+- Klik Kotak, Elips atau Garis pada toolbar, lalu seret mouse di kanvas.
+  Untuk ubah ukuran: pilih objek, tarik salah satu kotak pada sudut seleksi;
+  tahan Shift untuk menjaga proporsi. Warna/style dari panel properti.
+  Tambah grafik dengan angka ukuran juga masih tersedia. Tracing manual
   klik titik lalu Enter. Tambah teks, pilih font; teks buatan sendiri
   dapat diedit kembali dalam proyek .jevp.
 - Atur ukuran cetak dalam mm; contoh 110 x 222 cm = 1100 x 2220 mm.
@@ -28,17 +36,21 @@ CARA PAKAI
   diekspor sebagai kurva untuk menjaga bentuk. PNG raster berdasarkan DPI.
   EPS hanya untuk warna solid tanpa transparansi/gradasi pada versi ini.
 
-BATASAN V1
-- Mesin tracing sama seperti Android V4; gradasi foto masih berupa bidang
-  warna. Gradasi linear adalah alat manual. Tidak ada OCR/pemulihan font asli.
+BATASAN V1.2
+- Foto HD tetap merupakan pendekatan bidang warna vektor, bukan restorasi
+  foto AI. Foto asli buram tidak akan pulih sempurna. Gradasi linear manual
+  tersedia. Tidak ada OCR/pemulihan font asli.
 - CMYK adalah masukan yang dikonversi ke RGB, bukan output CMYK terkalibrasi.
   Untuk cetak produksi, periksa warna/profil ICC dan proof di aplikasi/RIP Anda.
-- Gambar sumber dibatasi sampai 2400 px sisi terpanjang dan sekitar 1,8 MP.
+- Impor gambar hingga 4096 px sisi terpanjang dan sekitar 4 MP.
+  Foto HD/Logo memiliki batas tracing sekitar 3,2 MP; mesin mengurangi
+  resolusi bila kontur terlalu rumit. Standar mempertahankan batas 1,8 MP.
+  Proyek HD baru mungkin tidak dapat dibuka kembali di V1.1.
 - Pratinjau cepat menggunakan buffer raster; pilihan Vektor tajam menggambar
   path pada area layar di latar belakang setelah jeda gerakan zoom/pan.
+  Kini aktif secara default; matikan opsi Vektor tajam otomatis jika berat.
   PDF dan SVG tetap vektor. Objek kompleks masih bisa memerlukan waktu.
-- V1.1 memperbaiki jejak gambar lama ketika zoom/pan dan mengurangi beban
-  render. Tidak mengubah kualitas tracing untuk pengaturan yang sama.
+- Perbaikan zoom/pan V1.1 dipertahankan. Mode Standar tetap memakai algoritma V1.1.
 - PNG dibatasi 35 MP dan 16000 px per sisi.
 - Pengujian mesin, format proyek, ekspor dan layout desktop headless berhasil
   di Linux; peluncuran EXE aktual memerlukan build serta uji Windows.

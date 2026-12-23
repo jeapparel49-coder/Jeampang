@@ -100,6 +100,18 @@ final class VectorEngine {
     static int r(int c){return (c>>>16)&255;} static int g(int c){return(c>>>8)&255;} static int b(int c){return c&255;}
     static int dist(int a,int c){int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);return x*x+y*y+z*z;}
     static int nearest(int c,int[] p){int k=0,best=Integer.MAX_VALUE;for(int i=0;i<p.length;i++){int d=dist(c,p[i]);if(d<best){k=i;best=d;}}return k;}
+    enum Profile { CLASSIC, LOGO, PHOTO }
+    private static int metric(int a,int c,Profile profile){
+        if(profile!=Profile.PHOTO)return dist(a,c);
+        int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);
+        return (2*x*x+4*y*y+3*z*z)/3;
+    }
+    static int nearest(int c,int[] p,Profile profile){
+        if(profile==Profile.CLASSIC)return nearest(c,p);
+        int k=0,best=Integer.MAX_VALUE;
+        for(int i=0;i<p.length;i++){int d=metric(c,p[i],profile);if(d<best){k=i;best=d;}}
+        return k;
+    }
     private static final int BINS=32768;
     static int bin(int c){return ((r(c)>>3)<<10)|((g(c)>>3)<<5)|(b(c)>>3);}
     static final class Quantized {
@@ -108,8 +120,9 @@ final class VectorEngine {
     }
     // Weighted 5-bit RGB histogram with deterministic farthest-color initialization.
     // A lookup table avoids 256 distance comparisons per input pixel.
-    static Quantized quantize(int[] pix,int count) {
-        count=Math.max(2,Math.min(256,count));
+    static Quantized quantize(int[] pix,int count) {return quantize(pix,count,Profile.CLASSIC);}
+    static Quantized quantize(int[] pix,int count,Profile profile) {
+        count=Math.max(2,Math.min(profile==Profile.PHOTO?512:256,count));
         int[] hist=new int[BINS],keys=new int[BINS],cols=new int[BINS],rr=new int[BINS],gg=new int[BINS],bb=new int[BINS];
         for(int c:pix)if((c>>>24)>=32){int k=bin(c);hist[k]++;rr[k]+=r(c);gg[k]+=g(c);bb[k]+=b(c);}
         int n=0,first=0;
@@ -123,24 +136,31 @@ final class VectorEngine {
         double[] weight=new double[BINS];for(int i=0;i<n;i++){int k=keys[i];weight[k]=Math.sqrt(hist[k]);}
         for(int i=1;i<p.length;i++){
             double best=-1;int sel=first;
-            for(int j=0;j<n;j++){int k=keys[j];bestDist[k]=Math.min(bestDist[k],dist(cols[k],p[i-1]));double score=bestDist[k]*weight[k];if(score>best){best=score;sel=k;}}
+            for(int j=0;j<n;j++){int k=keys[j];bestDist[k]=Math.min(bestDist[k],metric(cols[k],p[i-1],profile));double score=bestDist[k]*weight[k];if(score>best){best=score;sel=k;}}
             p[i]=cols[sel];
         }
         for(int pass=0;pass<8;pass++){
             long[] a=new long[p.length],d=new long[p.length],e=new long[p.length],size=new long[p.length];
-            for(int j=0;j<n;j++){int k=keys[j],i=nearest(cols[k],p);size[i]+=hist[k];a[i]+=rr[k];d[i]+=gg[k];e[i]+=bb[k];}
+            for(int j=0;j<n;j++){int k=keys[j],i=nearest(cols[k],p,profile);size[i]+=hist[k];a[i]+=rr[k];d[i]+=gg[k];e[i]+=bb[k];}
             for(int i=0;i<p.length;i++)if(size[i]>0)p[i]=rgb((int)((a[i]+size[i]/2)/size[i]),(int)((d[i]+size[i]/2)/size[i]),(int)((e[i]+size[i]/2)/size[i]));
         }
-        int[] lookup=new int[BINS];for(int j=0;j<n;j++){int k=keys[j];lookup[k]=nearest(cols[k],p);}
+        int[] lookup=new int[BINS];for(int j=0;j<n;j++){int k=keys[j];lookup[k]=nearest(cols[k],p,profile);}
         return new Quantized(p,lookup);
     }
     // Merge tiny near-color connected regions rather than dropping their area.
     // High contrast specks such as fine lettering are retained.
     static int[] mergeTiny(int[] input,int w,int h,int[] pal,int detail,int pass){
+        return mergeTiny(input,w,h,pal,detail,pass,Profile.CLASSIC);
+    }
+    static int[] mergeTiny(int[] input,int w,int h,int[] pal,int detail,int pass,Profile profile){
         int[] output=input.clone(),queue=new int[input.length],counts=new int[pal.length],touched=new int[pal.length];
         boolean[] seen=new boolean[input.length];
         int maxSize=(pal.length>=192?14:pal.length>=80?8:3)+(detail==0?6:detail==1?3:0);
         int maxDist=(pal.length>=192?2250:pal.length>=80?1650:1000)+(detail==0?800:detail==1?350:0);
+        // Keep thin lettering and contrasting detail; photo mode removes only
+        // near-tone specks, not dissimilar pixels.
+        if(profile==Profile.LOGO){maxSize=detail<=1?3:1;maxDist=detail<=1?650:220;}
+        if(profile==Profile.PHOTO){maxSize=detail<=1?12:6;maxDist=detail<=1?1250:650;}
         for(int k=0;k<input.length;k++){
             int color=input[k];if(seen[k]||color<0)continue;
             int tail=1,head=0,nt=0;queue[0]=k;seen[k]=true;
@@ -165,9 +185,12 @@ final class VectorEngine {
         return output;
     }
     static Result trace(int[] pix,int w,int h,int colors,int detail,boolean mono){
+        return trace(pix,w,h,colors,detail,mono,Profile.CLASSIC);
+    }
+    static Result trace(int[] pix,int w,int h,int colors,int detail,boolean mono,Profile profile){
         if(w<1||h<1||pix.length!=w*h)throw new IllegalArgumentException("Ukuran gambar tidak valid");
         Result out=new Result(w,h);
-        Quantized q=mono?null:quantize(pix,colors);
+        Quantized q=mono?null:quantize(pix,colors,profile);
         int[] pal=mono?new int[]{0xff000000,0xffffffff}:q.palette;
         if(pal.length==0)return out;
         int[] ids=new int[pix.length];
@@ -179,6 +202,8 @@ final class VectorEngine {
             int[] copy=ids.clone();
             int[] neighbors=new int[8],votes=new int[8];
             int tolerance=detail==0?1600:detail==1?1150:detail==2?700:440;
+            if(profile==Profile.LOGO)tolerance=Math.min(250,tolerance);
+            if(profile==Profile.PHOTO)tolerance=Math.min(500,tolerance);
             for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++){
                 int k=y*w+x,cur=ids[k];if(cur<0)continue;
                 if(ids[k-1]==cur||ids[k+1]==cur||ids[k-w]==cur||ids[k+w]==cur)continue;
@@ -194,7 +219,7 @@ final class VectorEngine {
             }
             ids=copy;
         }
-        if(!mono&&pal.length>8){ids=mergeTiny(ids,w,h,pal,detail,0);if(pal.length>=64)ids=mergeTiny(ids,w,h,pal,detail,1);}
+        if(!mono&&pal.length>8){ids=mergeTiny(ids,w,h,pal,detail,0,profile);if(pal.length>=64&&profile!=Profile.LOGO)ids=mergeTiny(ids,w,h,pal,detail,1,profile);}
         byte[] edges=new byte[ids.length];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int k=y*w+x,c=ids[k];if(c<0)continue;int f=0;
@@ -232,9 +257,12 @@ final class VectorEngine {
                 double area=0;for(int i=0;i<points.size();i++){Point a=points.get(i),b=points.get((i+1)%points.size());area+=a.x*b.y-b.x*a.y;}
                 // Preserve even single-pixel holes and isolated regions at high detail.
                 if(Math.abs(area)<(detail==0?4:detail==1?2:0.9))continue;
-                List<Point> poly=simplifyClosed(points,detail==0?1.05:detail==1?0.86:detail==2?0.75:0.55);
+                double tolerance=detail==0?1.05:detail==1?0.86:detail==2?0.75:0.55;
+                if(profile==Profile.LOGO)tolerance*=0.75;
+                if(profile==Profile.PHOTO)tolerance*=0.90;
+                List<Point> poly=simplifyClosed(points,tolerance);
                 int prev=layers[c].commands.size();
-                appendContour(layers[c],poly,true);
+                appendContour(layers[c],poly,true,profile);
                 commandCount+=layers[c].commands.size()-prev;
                 if(++contourCount>160000||commandCount>1250000)throw new IllegalArgumentException("Gambar terlalu rumit. Kurangi detail atau jumlah warna.");
             }
@@ -270,7 +298,8 @@ final class VectorEngine {
         return z.size()<3?p:z;
     }
     static Point mix(Point a,Point b,float t){return new Point(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t);}
-    static void appendContour(Layer layer,List<Point> p,boolean smooth){
+    static void appendContour(Layer layer,List<Point> p,boolean smooth){appendContour(layer,p,smooth,Profile.CLASSIC);}
+    static void appendContour(Layer layer,List<Point> p,boolean smooth,Profile profile){
         int n=p.size();if(n<3)return;
         Point[] before=new Point[n],after=new Point[n];
         for(int i=0;i<n;i++){
@@ -279,6 +308,9 @@ final class VectorEngine {
             double dot=len1*len2==0?-1:((b.x-a.x)*(c.x-b.x)+(b.y-a.y)*(c.y-b.y))/(len1*len2);
             // Round gentle bends; preserve sharp corners and very small contours.
             double radius=smooth&&n>=5&&(dot>0.15||(dot>=-0.01&&Math.min(len1,len2)<=2&&Math.max(len1,len2)<=8))?Math.min(1.45,Math.min(len1,len2)*0.34):0;
+            if(smooth&&profile==Profile.LOGO){if(dot<0.30)radius=0;else radius=Math.min(radius,0.9);}
+            if(smooth&&profile==Profile.PHOTO&&n>=5&&dot>=-0.01&&Math.min(len1,len2)<=3&&Math.max(len1,len2)<=10)
+                radius=Math.max(radius,Math.min(1.6,Math.min(len1,len2)*0.42));
             before[i]=radius==0?b:mix(b,a,(float)(radius/len1));
             after[i]=radius==0?b:mix(b,c,(float)(radius/len2));
         }

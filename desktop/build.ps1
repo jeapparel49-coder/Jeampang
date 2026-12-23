@@ -23,11 +23,13 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
     & java '-Djava.awt.headless=true' -cp "$classes;$testClasses" com.jedesign.vector.CanvasTest
     if ($LASTEXITCODE -ne 0) { throw 'Canvas regression tests failed.' }
+    & java '-Djava.awt.headless=true' -cp "$classes;$testClasses" com.jedesign.vector.QualityTest (Join-Path $build 'quality-results')
+    if ($LASTEXITCODE -ne 0) { throw 'Quality and shape editing tests failed.' }
 }
 $jar = Join-Path $input 'JE-Design-Vector-Pro.jar'
 & jar --create --file $jar --main-class com.jedesign.vector.ProApp -C $classes .
 if ($LASTEXITCODE -ne 0) { throw 'JAR creation failed.' }
-& jpackage --type app-image --dest $dist --input $input --name JE-Design-Vector-Pro --main-jar JE-Design-Vector-Pro.jar --main-class com.jedesign.vector.ProApp --app-version 1.1.0 --vendor 'JE DESIGN' --java-options '-Xmx1536m' --add-modules java.desktop
+& jpackage --type app-image --dest $dist --input $input --name JE-Design-Vector-Pro --main-jar JE-Design-Vector-Pro.jar --main-class com.jedesign.vector.ProApp --app-version 1.2.0 --vendor 'JE DESIGN' --java-options '-Xmx1536m' --add-modules java.desktop
 if ($LASTEXITCODE -ne 0) { throw 'Windows app-image build failed.' }
 $app = Join-Path $dist 'JE-Design-Vector-Pro'
 $exe = Join-Path $app 'JE-Design-Vector-Pro.exe'

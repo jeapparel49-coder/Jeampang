@@ -25,11 +25,12 @@ final class ProCanvas extends JComponent {
         g.setColor(new Color(0xffe9edf1));g.fillRect(12,0,12,12);g.fillRect(0,12,12,12);g.dispose();
         return new TexturePaint(b,new Rectangle(0,0,24,24));
     }
-    enum Tool{SELECT,PAN,NODES,POLYGON}
+    enum Tool{SELECT,PAN,NODES,POLYGON,RECT,ELLIPSE,LINE}
     Tool tool=Tool.SELECT;
     final ArrayList<VectorEngine.Point> draft=new ArrayList<>();
     private Point press,last;
-    private boolean panDrag,objectDrag,moved;
+    private boolean panDrag,objectDrag,moved,resizeDrag,shapeDrag;
+    private float anchorX,anchorY,handleX,handleY,resizeX=1,resizeY=1,shapeX,shapeY,shapeEndX,shapeEndY;
     private float dragX,dragY;
     private int nodeCommand=-1,nodePair=-1;
     private float nodeX,nodeY;
@@ -47,7 +48,7 @@ final class ProCanvas extends JComponent {
             public void mouseWheelMoved(MouseWheelEvent e){zoomAt(Math.pow(1.15,-e.getPreciseWheelRotation()),e.getX(),e.getY());}
         };
         addMouseListener(mouse);addMouseMotionListener(mouse);addMouseWheelListener(mouse);
-        sharpTimer=new javax.swing.Timer(220,e->{if(sharp&&!showOriginal&&!simple){sharpPending=true;startRender();}});
+        sharpTimer=new javax.swing.Timer(380,e->{if(sharp&&!showOriginal&&!simple){sharpPending=true;startRender();}});
         sharpTimer.setRepeats(false);
         addComponentListener(new ComponentAdapter(){public void componentResized(ComponentEvent e){viewChanged();}});
         addKeyListener(new KeyAdapter(){
@@ -58,9 +59,11 @@ final class ProCanvas extends JComponent {
         });
         addFocusListener(new FocusAdapter(){public void focusLost(FocusEvent e){space=false;cursor();}});
     }
-    void cursor(){setCursor(Cursor.getPredefinedCursor(tool==Tool.PAN||space?Cursor.HAND_CURSOR:tool==Tool.POLYGON||tool==Tool.NODES?Cursor.CROSSHAIR_CURSOR:Cursor.DEFAULT_CURSOR));}
+    void cursor(){setCursor(Cursor.getPredefinedCursor(tool==Tool.PAN||space?Cursor.HAND_CURSOR:tool==Tool.POLYGON||tool==Tool.NODES||isShape()?Cursor.CROSSHAIR_CURSOR:Cursor.DEFAULT_CURSOR));}
+    boolean isShape(){return tool==Tool.RECT||tool==Tool.ELLIPSE||tool==Tool.LINE;}
     void setTool(Tool t){
         if(t!=Tool.POLYGON)draft.clear();
+        if(tool!=t){press=null;resizeDrag=shapeDrag=objectDrag=panDrag=false;dragX=dragY=0;nodeCommand=-1;}
         tool=t;cursor();app.toolChanged();repaint();
     }
     void fit(){zoom=1;panX=panY=0;app.updateZoom();viewChanged();}
@@ -181,7 +184,9 @@ final class ProCanvas extends JComponent {
         VectorEngine.Layer selected=app.active();
         if(!showOriginal&&selected!=null&&selected.visible){
             Rectangle2D b=selectionBounds(selected);g.setColor(new Color(0xff0db7d0));g.setStroke(new BasicStroke(1.35f,0,0,10,new float[]{5,4},0));
-            Rectangle2D sel=new Rectangle2D.Double(ox+(b.getX()+dragX)*sx,oy+(b.getY()+dragY)*sy,b.getWidth()*sx,b.getHeight()*sy);g.draw(sel);
+            Rectangle2D sel=resizeDrag?new Rectangle2D.Double(ox+(anchorX+(b.getX()-anchorX)*resizeX)*sx,oy+(anchorY+(b.getY()-anchorY)*resizeY)*sy,b.getWidth()*sx*resizeX,b.getHeight()*sy*resizeY):
+                new Rectangle2D.Double(ox+(b.getX()+dragX)*sx,oy+(b.getY()+dragY)*sy,b.getWidth()*sx,b.getHeight()*sy);
+            g.draw(sel);
             g.setStroke(new BasicStroke(1));if(tool==Tool.NODES&&app.canNodes(selected)){
                 VectorEngine.Commands a=selected.commands;
                 for(int i=0;i<a.size();i++){char t=a.type(i);if(t=='Z')continue;
@@ -200,21 +205,47 @@ final class ProCanvas extends JComponent {
                 g.setColor(new Color(0xff0db7d0));for(double x:new double[]{sel.getMinX(),sel.getMaxX()})for(double y:new double[]{sel.getMinY(),sel.getMaxY()})g.fill(new Rectangle2D.Double(x-3,y-3,6,6));
             }
         }
+        if(shapeDrag&&moved){
+            double x=ox+shapeX*sx,y=oy+shapeY*sy,ex=ox+shapeEndX*sx,ey=oy+shapeEndY*sy;
+            g.setColor(new Color(0xff007e9f));g.setStroke(new BasicStroke(2));
+            if(tool==Tool.LINE)g.draw(new Line2D.Double(x,y,ex,ey));
+            else {
+                double left=Math.min(x,ex),top=Math.min(y,ey),ww=Math.abs(x-ex),hh=Math.abs(y-ey);
+                Shape shape=tool==Tool.ELLIPSE?new Ellipse2D.Double(left,top,ww,hh):new Rectangle2D.Double(left,top,ww,hh);
+                g.draw(shape);
+            }
+        }
         if(tool==Tool.POLYGON&&!draft.isEmpty()){
             g.setColor(new Color(0xff007e9f));g.setStroke(new BasicStroke(2));Path2D.Double p=new Path2D.Double();
             for(int i=0;i<draft.size();i++){VectorEngine.Point a=draft.get(i);double x=ox+a.x*sx,y=oy+a.y*sy;if(i==0)p.moveTo(x,y);else p.lineTo(x,y);g.fill(new Ellipse2D.Double(x-3,y-3,6,6));}g.draw(p);
         }
         if(d.result.layers.isEmpty()&&d.source==null){g.setColor(new Color(0xff526174));g.setFont(new Font("SansSerif",Font.PLAIN,14));String msg="Buka gambar atau tambahkan grafik";FontMetrics fm=g.getFontMetrics();g.drawString(msg,(float)(getWidth()-fm.stringWidth(msg))/2,(float)getHeight()/2);}
-        if(rendering&&!showOriginal){g.setColor(new Color(0xffa8b6c6));g.setFont(new Font("SansSerif",Font.PLAIN,11));g.drawString("Memperbarui pratinjau…",12,getHeight()-14);}
+        if(!showOriginal&&(rendering||sharp&&!simple&&sharpPreview==null&&job!=null)){
+            g.setColor(new Color(0xffa8b6c6));g.setFont(new Font("SansSerif",Font.PLAIN,11));
+            g.drawString(rendering?"Memperbarui pratinjau…":"Mempertajam vektor…",12,getHeight()-14);
+        }
         g.dispose();
     }
     private void begin(MouseEvent e){
         if(app.busy)return;requestFocusInWindow();geometry();press=last=e.getPoint();moved=false;dragX=dragY=0;nodeCommand=nodePair=-1;
         panDrag=space||tool==Tool.PAN||SwingUtilities.isMiddleMouseButton(e)||SwingUtilities.isRightMouseButton(e);
-        objectDrag=false;if(panDrag)return;if(!SwingUtilities.isLeftMouseButton(e))return;
+        objectDrag=resizeDrag=shapeDrag=false;resizeX=resizeY=1;if(panDrag)return;if(!SwingUtilities.isLeftMouseButton(e))return;
         float x=wx(e.getX()),y=wy(e.getY());
         if(tool==Tool.POLYGON)return;
+        if(isShape()){if(inside(x,y)){shapeDrag=true;shapeX=shapeEndX=x;shapeY=shapeEndY=y;}return;}
         if(showOriginal)return;
+        if(tool==Tool.SELECT&&app.active()!=null&&app.active().visible){
+            Rectangle2D b=selectionBounds(app.active());
+            if(b.getWidth()>0.001&&b.getHeight()>0.001){
+                for(double hx:new double[]{b.getMinX(),b.getMaxX()})for(double hy:new double[]{b.getMinY(),b.getMaxY()}){
+                    if(Point2D.distanceSq(ox+hx*sx,oy+hy*sy,e.getX(),e.getY())<=64){
+                        handleX=(float)hx;handleY=(float)hy;
+                        anchorX=(float)(hx==b.getMinX()?b.getMaxX():b.getMinX());anchorY=(float)(hy==b.getMinY()?b.getMaxY():b.getMinY());
+                        resizeDrag=true;return;
+                    }
+                }
+            }
+        }
         if(tool==Tool.NODES){
             VectorEngine.Layer l=app.active();if(l==null||!app.canNodes(l))return;
             double best=100;
@@ -233,17 +264,48 @@ final class ProCanvas extends JComponent {
         if(press==null||app.busy)return;
         if(press.distance(e.getPoint())>3)moved=true;
         if(panDrag){panX+=e.getX()-last.x;panY+=e.getY()-last.y;last=e.getPoint();viewChanged();return;}
+        if(resizeDrag&&moved){updateResize(e);repaint();return;}
+        if(shapeDrag&&moved){updateShape(e);repaint();return;}
         if(objectDrag&&moved){dragX=(float)((e.getX()-press.x)/sx);dragY=(float)((e.getY()-press.y)/sy);repaint();}
         if(tool==Tool.NODES&&nodeCommand>=0&&moved){nodeX=wx(e.getX());nodeY=wy(e.getY());repaint();}
+    }
+    private void updateResize(MouseEvent e){
+        resizeX=Math.max(.05f,Math.min(5f,(wx(e.getX())-anchorX)/(handleX-anchorX)));
+        resizeY=Math.max(.05f,Math.min(5f,(wy(e.getY())-anchorY)/(handleY-anchorY)));
+        if(e.isShiftDown()){float k=Math.max(resizeX,resizeY);resizeX=resizeY=k;}
+    }
+    private void updateShape(MouseEvent e){
+        shapeEndX=Math.max(0,Math.min(app.doc.result.width,wx(e.getX())));
+        shapeEndY=Math.max(0,Math.min(app.doc.result.height,wy(e.getY())));
+    }
+    private void finishShape(MouseEvent e){
+        updateShape(e);float dx=shapeEndX-shapeX,dy=shapeEndY-shapeY,cx=(shapeEndX+shapeX)/2,cy=(shapeEndY+shapeY)/2;
+        if(tool==Tool.LINE){
+            float length=(float)Math.hypot(dx,dy);if(length<=.001f)return;
+            float thickness=Math.max(.001f,(float)(app.doc.result.height/app.doc.heightMm));
+            VectorEngine.Layer l=VectorEdit.shape("rect",app.newColor,cx,cy,length,thickness);
+            app.addLayer(VectorEdit.transform(l,1,1,(float)Math.toDegrees(Math.atan2(dy,dx)),cx,cy),"Garis ditambahkan.");
+        }else{
+            if(Math.abs(dx)<=.001f||Math.abs(dy)<=.001f)return;
+            app.addLayer(VectorEdit.shape(tool==Tool.ELLIPSE?"ellipse":"rect",app.newColor,cx,cy,Math.abs(dx),Math.abs(dy)),"Grafik ditambahkan.");
+        }
+        setTool(Tool.SELECT);
     }
     private void end(MouseEvent e){
         if(press==null||app.busy)return;
         if(!panDrag&&SwingUtilities.isLeftMouseButton(e)){
-            if(tool==Tool.POLYGON&&!moved){float x=wx(e.getX()),y=wy(e.getY());if(inside(x,y)&&draft.size()<10000){if(e.getClickCount()<2)draft.add(new VectorEngine.Point(x,y));else finishPolygon();repaint();}}
+            if(resizeDrag&&moved&&app.active()!=null){
+                updateResize(e);VectorEngine.Layer q=VectorEdit.transform(app.active(),resizeX,resizeY,0,anchorX,anchorY);
+                VectorEdit.Box b=VectorEdit.bounds(q);
+                if(b.right-b.left<=app.doc.result.width*20f&&b.bottom-b.top<=app.doc.result.height*20f)
+                    app.replaceSelected(q,"Ukuran objek diperbarui.");
+                else app.status("Ukuran objek melebihi batas.");
+            }else if(shapeDrag&&moved)finishShape(e);
+            else if(tool==Tool.POLYGON&&!moved){float x=wx(e.getX()),y=wy(e.getY());if(inside(x,y)&&draft.size()<10000){if(e.getClickCount()<2)draft.add(new VectorEngine.Point(x,y));else finishPolygon();repaint();}}
             else if(objectDrag&&moved&&app.active()!=null)app.replaceSelected(VectorEdit.move(app.active(),dragX,dragY),"Objek dipindahkan.");
             else if(tool==Tool.NODES&&nodeCommand>=0&&moved&&app.active()!=null)app.replaceSelected(ProDocument.node(app.active(),nodeCommand,nodePair,nodeX,nodeY),"Node diperbarui.");
         }
-        dragX=dragY=0;nodeCommand=-1;press=null;objectDrag=panDrag=moved=false;repaint();
+        dragX=dragY=0;nodeCommand=-1;press=null;objectDrag=panDrag=resizeDrag=shapeDrag=moved=false;repaint();
     }
     void finishPolygon(){if(draft.size()<3){app.status("Minimal tiga titik.");return;}
         VectorEngine.Layer l=new VectorEngine.Layer(app.newColor);VectorEngine.appendContour(l,new ArrayList<>(draft),false);draft.clear();app.addLayer(l,"Kurva manual ditambahkan.");setTool(Tool.SELECT);}

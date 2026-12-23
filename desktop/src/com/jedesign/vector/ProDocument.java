@@ -13,7 +13,8 @@ import javax.imageio.stream.ImageInputStream;
 
 /** The desktop model uses the same compact paths as Android. Style edits share geometry. */
 final class ProDocument {
-    static final int MAX_SIDE=2400, MAX_PIXELS=1800000, MAX_COMMANDS=2000000;
+    static final int MAX_SIDE=4096, MAX_PIXELS=4000000, MAX_COMMANDS=2000000;
+    static final int CLASSIC_PIXELS=1800000, HD_PIXELS=3200000;
     static final class TextSpec {
         final String text,font;final int style;final float size;
         TextSpec(String text,String font,int style,float size){this.text=text;this.font=font;this.style=style;this.size=size;}
@@ -42,7 +43,7 @@ final class ProDocument {
             try{reader.setInput(stream,true,true);int w=reader.getWidth(0),h=reader.getHeight(0);
                 if(w<1||h<1||w>100000||h>100000)throw new IOException("Ukuran gambar tidak valid.");
                 float k=(float)Math.min(1,Math.min(MAX_SIDE/(double)Math.max(w,h),Math.sqrt(MAX_PIXELS/(double)((long)w*h))));
-                int sub=Math.max(1,(int)Math.floor(1/k));
+                int sub=Math.max(1,Math.max((int)Math.floor(1/k),(int)Math.ceil(Math.sqrt((long)w*h/8000000.0))));
                 ImageReadParam p=reader.getDefaultReadParam();p.setSourceSubsampling(sub,sub,0,0);
                 BufferedImage b=reader.read(0,p);
                 if(b==null)throw new IOException("Gambar tidak dapat dibaca.");
@@ -58,16 +59,39 @@ final class ProDocument {
         g.drawImage(b,0,0,w,h,null);g.dispose();return out;
     }
     static VectorEngine.Result trace(BufferedImage input,int colors,int detail,boolean mono){
-        int max=new int[]{600,1100,1700,2400}[detail];
-        float k=(float)Math.min(1,Math.min(max/(double)Math.max(input.getWidth(),input.getHeight()),Math.sqrt(MAX_PIXELS/(double)((long)input.getWidth()*input.getHeight()))));
+        return trace(input,colors,detail,mono,VectorEngine.Profile.CLASSIC,false);
+    }
+    static VectorEngine.Result trace(BufferedImage input,int colors,int detail,boolean mono,VectorEngine.Profile profile,boolean sharpen){
+        int max=profile==VectorEngine.Profile.CLASSIC?new int[]{600,1100,1700,2400}[detail]:new int[]{800,1500,2400,4096}[detail];
+        int cap=profile==VectorEngine.Profile.CLASSIC?CLASSIC_PIXELS:HD_PIXELS;
+        float k=(float)Math.min(1,Math.min(max/(double)Math.max(input.getWidth(),input.getHeight()),Math.sqrt(cap/(double)((long)input.getWidth()*input.getHeight()))));
         for(int attempt=0;attempt<4;attempt++){
             int w=Math.max(1,Math.round(input.getWidth()*k)),h=Math.max(1,Math.round(input.getHeight()*k));
             BufferedImage img=scale(input,w,h);
-            try{return VectorEngine.trace(img.getRGB(0,0,w,h,null,0,w),w,h,colors,detail,mono);}
+            int[] pix=img.getRGB(0,0,w,h,null,0,w);
+            if(sharpen&&profile==VectorEngine.Profile.PHOTO&&!mono)pix=sharpenPixels(pix,w,h);
+            try{return VectorEngine.trace(pix,w,h,colors,detail,mono,profile);}
             catch(IllegalArgumentException e){if(attempt==3||!String.valueOf(e.getMessage()).contains("terlalu rumit"))throw e;k*=.76f;}
         }
         throw new IllegalStateException();
     }
+    // Mild luminance sharpening with a limited correction. No fictitious
+    // details; preserve alpha edges and avoid modifying the original image.
+    static int[] sharpenPixels(int[] pix,int w,int h){
+        int[] out=pix.clone();
+        for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++){
+            int i=y*w+x,c=pix[i],a=c>>>24;if(a<240)continue;
+            int l=pix[i-1],r=pix[i+1],u=pix[i-w],d=pix[i+w];
+            if((l>>>24)<240||(r>>>24)<240||(u>>>24)<240||(d>>>24)<240)continue;
+            int delta=luma(c)-(luma(l)+luma(r)+luma(u)+luma(d)+2)/4;
+            if(Math.abs(delta)<4)continue;
+            int n=Math.max(-24,Math.min(24,Math.round(delta*.6f)));
+            out[i]=(a<<24)|(clamp(VectorEngine.r(c)+n)<<16)|(clamp(VectorEngine.g(c)+n)<<8)|clamp(VectorEngine.b(c)+n);
+        }
+        return out;
+    }
+    private static int luma(int c){return (77*VectorEngine.r(c)+150*VectorEngine.g(c)+29*VectorEngine.b(c)+128)>>8;}
+    private static int clamp(int a){return Math.max(0,Math.min(255,a));}
     void checkpoint(){
         undo.addLast(new State(this));redo.clear();dirty=true;
         while(undo.size()>20)undo.removeFirst();

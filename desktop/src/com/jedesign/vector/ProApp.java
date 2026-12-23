@@ -24,8 +24,9 @@ public final class ProApp extends JPanel {
     final JProgressBar progress=new JProgressBar();
     final JSpinner count=new JSpinner(new SpinnerNumberModel(64,2,256,1));
     final JComboBox<String> detail=new JComboBox<>(new String[]{"Ringan","Seimbang","Tinggi","Maksimum"});
-    final JCheckBox mono=new JCheckBox("Hitam putih"),sharp=new JCheckBox("Vektor tajam");
-    final JToggleButton select=new JToggleButton("Pilih / geser"),pan=new JToggleButton("Pan"),nodes=new JToggleButton("Node"),polygon=new JToggleButton("Kurva manual");
+    final JComboBox<String> profile=new JComboBox<>(new String[]{"Standar (ringan)","Logo / teks tajam","Foto HD"});
+    final JCheckBox mono=new JCheckBox("Hitam putih"),sharp=new JCheckBox("Vektor tajam otomatis",true),enhance=new JCheckBox("Pertegas tepi foto",true);
+    final JToggleButton select=new JToggleButton("Pilih / geser"),pan=new JToggleButton("Pan"),nodes=new JToggleButton("Node"),polygon=new JToggleButton("Kurva manual"),rect=new JToggleButton("Kotak"),ellipse=new JToggleButton("Elips"),line=new JToggleButton("Garis");
     final JToggleButton original=new JToggleButton("Asli"),vector=new JToggleButton("Vektor",true);
     final DefaultListModel<VectorEngine.Layer> layerModel=new DefaultListModel<>();
     final JList<VectorEngine.Layer> layers=new JList<>(layerModel);
@@ -36,7 +37,7 @@ public final class ProApp extends JPanel {
         super(new BorderLayout(0,0));setBackground(BG);doc.heightMm=147;
         detail.setSelectedIndex(1);
         if(count.getEditor() instanceof JSpinner.DefaultEditor){JTextField tf=((JSpinner.DefaultEditor)count.getEditor()).getTextField();tf.setBackground(FIELD);tf.setForeground(TEXT);tf.setCaretColor(TEXT);}
-        canvas=new ProCanvas(this);
+        canvas=new ProCanvas(this);canvas.sharp=true;
         add(header(),BorderLayout.NORTH);
         JPanel content=new JPanel(new BorderLayout(1,0));content.setBackground(LINE);
         content.add(left(),BorderLayout.WEST);content.add(workspace(),BorderLayout.CENTER);content.add(right(),BorderLayout.EAST);
@@ -68,7 +69,7 @@ public final class ProApp extends JPanel {
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);p.setBorder(new EmptyBorder(9,14,9,12));
         JPanel branding=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));branding.setOpaque(false);
         JLabel mark=new JLabel("JE");mark.setOpaque(true);mark.setBackground(TEAL);mark.setForeground(Color.WHITE);mark.setHorizontalAlignment(SwingConstants.CENTER);mark.setPreferredSize(new Dimension(37,37));mark.setFont(new Font("SansSerif",Font.BOLD,19));branding.add(mark);
-        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 1.1"));branding.add(names);p.add(branding,BorderLayout.WEST);
+        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 1.2"));branding.add(names);p.add(branding,BorderLayout.WEST);
         JPanel actions=row();actions.setOpaque(false);
         actions.add(button("Baru",()->newDocument()));actions.add(primary("Buka gambar",()->openImage()));actions.add(button("Buka proyek",()->openProject()));actions.add(button("Simpan",()->save(false)));actions.add(primary("Ekspor",()->export()));p.add(actions,BorderLayout.EAST);
         return p;
@@ -77,10 +78,14 @@ public final class ProApp extends JPanel {
         JPanel outer=new JPanel(new BorderLayout());outer.setBackground(PANEL);outer.setPreferredSize(new Dimension(235,500));
         JPanel p=vertical();p.setBorder(new EmptyBorder(12,13,13,13));
         JLabel title=label("KONVERSI GAMBAR");title.setFont(title.getFont().deriveFont(Font.BOLD,15f));p.add(title);
+        section(p,"Mode tracing");block(p,profile);
+        profile.addActionListener(e->applyTraceProfile());
         section(p,"Palet warna");block(p,count);
-        JPanel presets=new JPanel(new GridLayout(1,4,4,0));presets.setBackground(PANEL);
-        for(int n:new int[]{16,64,128,256})presets.add(button(""+n,()->count.setValue(n)));block(p,presets);
-        section(p,"Detail tracing");block(p,detail);block(p,mono);
+        JPanel presets=new JPanel(new GridLayout(1,4,3,0));presets.setBackground(PANEL);
+        for(int n:new int[]{64,128,256,512}){JButton b=button(""+n,()->{if(n==512&&profile.getSelectedIndex()!=2)profile.setSelectedIndex(2);count.setValue(n);});b.setMargin(new Insets(3,3,3,3));presets.add(b);}block(p,presets);
+        section(p,"Detail tracing");block(p,detail);block(p,mono);block(p,enhance);
+        enhance.setEnabled(false);
+        mono.addActionListener(e->enhance.setEnabled(!busy&&!mono.isSelected()&&profile.getSelectedIndex()==2));
         traceButton=primary("Ubah menjadi vektor",()->trace());block(p,traceButton);
         section(p,"Grafik & teks");
         block(p,button("Tambah kotak / elips / garis",()->shapeDialog()));
@@ -95,19 +100,28 @@ public final class ProApp extends JPanel {
         JLabel help=muted("<html>Ctrl+Z / Ctrl+Y · Undo/Redo<br>Ctrl+D · duplikat<br>Scroll · zoom<br>Spasi / tombol tengah · geser kanvas</html>");help.setAlignmentX(Component.LEFT_ALIGNMENT);p.add(help);
         JScrollPane sc=new JScrollPane(p);sc.setBorder(null);sc.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);outer.add(sc);return outer;
     }
+    void applyTraceProfile(){
+        int i=profile.getSelectedIndex();
+        SpinnerNumberModel m=(SpinnerNumberModel)count.getModel();
+        m.setMaximum(i==2?512:256);count.setValue(i==2?256:i==1?64:64);
+        detail.setSelectedIndex(i==2?3:i==1?2:1);
+        enhance.setEnabled(!busy&&i==2&&!mono.isSelected());
+        status(i==2?"Foto HD: lebih banyak warna dan detail; bisa lebih lama.":i==1?"Logo / teks: pertahankan sudut dan detail kecil.":"Standar: cepat dan ringan.");
+    }
     JPanel workspace(){
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);
-        JPanel tools=new JPanel(new GridLayout(2,1));tools.setBackground(BG);tools.setBorder(new EmptyBorder(4,5,4,5));
-        JPanel left=row();left.setOpaque(false);ButtonGroup group=new ButtonGroup();for(JToggleButton b:new JToggleButton[]{select,pan,nodes,polygon}){group.add(b);left.add(b);b.setFocusPainted(false);}
+        JPanel tools=new JPanel(new GridLayout(3,1));tools.setBackground(BG);tools.setBorder(new EmptyBorder(4,5,4,5));
+        JPanel left=row(),shapes=row();left.setOpaque(false);shapes.setOpaque(false);ButtonGroup group=new ButtonGroup();for(JToggleButton b:new JToggleButton[]{select,pan,nodes,polygon,rect,ellipse,line}){group.add(b);(b==rect||b==ellipse||b==line?shapes:left).add(b);b.setFocusPainted(false);b.setMargin(new Insets(4,8,4,8));}
         select.setSelected(true);select.addActionListener(e->canvas.setTool(ProCanvas.Tool.SELECT));pan.addActionListener(e->canvas.setTool(ProCanvas.Tool.PAN));nodes.addActionListener(e->startNodes());polygon.addActionListener(e->startPolygon());
-        tools.add(left);
+        rect.addActionListener(e->startShape(ProCanvas.Tool.RECT));ellipse.addActionListener(e->startShape(ProCanvas.Tool.ELLIPSE));line.addActionListener(e->startShape(ProCanvas.Tool.LINE));
+        tools.add(left);tools.add(shapes);
         JPanel right=row();right.setOpaque(false);ButtonGroup view=new ButtonGroup();view.add(original);view.add(vector);right.add(original);right.add(vector);
         original.addActionListener(e->{if(doc.source!=null)canvas.displayMode(true);else {vector.setSelected(true);status("Tidak ada gambar sumber.");}});vector.addActionListener(e->canvas.displayMode(false));
         right.add(button("−",()->canvas.zoomAt(1/1.25,canvas.getWidth()/2.,canvas.getHeight()/2.)));right.add(zoomLabel);right.add(button("+",()->canvas.zoomAt(1.25,canvas.getWidth()/2.,canvas.getHeight()/2.)));right.add(button("Pas",()->canvas.fit()));
         tools.add(right);
         p.add(tools,BorderLayout.NORTH);p.add(canvas,BorderLayout.CENTER);
         JPanel lower=row();lower.setBackground(BG);sharp.addActionListener(e->{canvas.setSharp(sharp.isSelected());});
-        lower.add(sharp);lower.add(muted("Preview cepat · Vektor tajam setelah jeda zoom · PDF/SVG tetap vektor."));p.add(lower,BorderLayout.SOUTH);return p;
+        lower.add(sharp);lower.add(muted("Tajam setelah zoom berhenti"));p.add(lower,BorderLayout.SOUTH);return p;
     }
     JPanel right(){
         JPanel outer=new JPanel(new BorderLayout(0,0));outer.setPreferredSize(new Dimension(282,500));outer.setBackground(PANEL);
@@ -152,7 +166,7 @@ public final class ProApp extends JPanel {
     void status(String s){status.setText(s);}
     void updateZoom(){zoomLabel.setText(Math.round(canvas.zoom*100)+"%");}
     void toolChanged(){
-        select.setSelected(canvas.tool==ProCanvas.Tool.SELECT);pan.setSelected(canvas.tool==ProCanvas.Tool.PAN);nodes.setSelected(canvas.tool==ProCanvas.Tool.NODES);polygon.setSelected(canvas.tool==ProCanvas.Tool.POLYGON);
+        select.setSelected(canvas.tool==ProCanvas.Tool.SELECT);pan.setSelected(canvas.tool==ProCanvas.Tool.PAN);nodes.setSelected(canvas.tool==ProCanvas.Tool.NODES);polygon.setSelected(canvas.tool==ProCanvas.Tool.POLYGON);rect.setSelected(canvas.tool==ProCanvas.Tool.RECT);ellipse.setSelected(canvas.tool==ProCanvas.Tool.ELLIPSE);line.setSelected(canvas.tool==ProCanvas.Tool.LINE);
     }
     VectorEngine.Layer active(){return selected>=0&&selected<doc.result.layers.size()?doc.result.layers.get(selected):null;}
     void setSelection(int i){
@@ -181,7 +195,7 @@ public final class ProApp extends JPanel {
         if(selected>=doc.result.layers.size())selected=-1;layers.setSelectedIndex(selected);if(selected>=0)layers.ensureIndexIsVisible(selected);updatingList=false;
         mediaLabel.setText(ProExport.f(doc.widthMm)+" × "+ProExport.f(doc.heightMm)+" mm");original.setEnabled(doc.source!=null&&!busy);vector.setEnabled(!busy);
         refreshInspector();updateZoom();
-        if(frame!=null)frame.setTitle("JE DESIGN VECTOR PRO 1.1 — "+(projectFile!=null?projectFile.getName():"Proyek baru")+(doc.dirty?" *":""));
+        if(frame!=null)frame.setTitle("JE DESIGN VECTOR PRO 1.2 — "+(projectFile!=null?projectFile.getName():"Proyek baru")+(doc.dirty?" *":""));
         if(geometryChanged)canvas.changed();else canvas.repaint();
     }
     void changed(String msg){hasTap=false;canvas.showOriginal=false;vector.setSelected(true);doc.dirty=true;status(msg);refreshAll(true);}
@@ -190,8 +204,8 @@ public final class ProApp extends JPanel {
     void history(boolean forward){if(busy||(forward?doc.redo.isEmpty():doc.undo.isEmpty()))return;doc.restore(forward);selected=-1;hasTap=false;canvas.setTool(ProCanvas.Tool.SELECT);changed(forward?"Redo.":"Undo.");}
     void setBusy(boolean b){
         busy=b;for(AbstractButton x:workButtons)x.setEnabled(!b);
-        count.setEnabled(!b);detail.setEnabled(!b);mono.setEnabled(!b);layers.setEnabled(!b);original.setEnabled(!b&&doc.source!=null);vector.setEnabled(!b);
-        for(JToggleButton x:new JToggleButton[]{select,pan,nodes,polygon})x.setEnabled(!b);
+        count.setEnabled(!b);detail.setEnabled(!b);profile.setEnabled(!b);mono.setEnabled(!b);enhance.setEnabled(!b&&profile.getSelectedIndex()==2&&!mono.isSelected());layers.setEnabled(!b);original.setEnabled(!b&&doc.source!=null);vector.setEnabled(!b);
+        for(JToggleButton x:new JToggleButton[]{select,pan,nodes,polygon,rect,ellipse,line})x.setEnabled(!b);
         progress.setVisible(b);progress.setIndeterminate(b);refreshInspector();
     }
     <T> void async(String message,Callable<T> action,Consumer<T> onSuccess){
@@ -233,8 +247,9 @@ public final class ProApp extends JPanel {
     void trace(){
         if(doc.source==null||busy)return;
         if(!doc.result.layers.isEmpty()&&JOptionPane.showConfirmDialog(this,"Konversi ulang mengganti objek saat ini. Bisa Undo bila diperlukan.","Konversi ulang",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
-        final int n=(Integer)count.getValue(),d=detail.getSelectedIndex();boolean bw=mono.isSelected();BufferedImage source=doc.source;
-        async("Menelusuri kontur…",()->ProDocument.trace(source,n,d,bw),r->{doc.setTrace(r);selected=-1;canvas.setTool(ProCanvas.Tool.SELECT);canvas.fit();changed("Konversi selesai · "+r.layers.size()+" warna · "+r.contourCount()+" kontur · "+r.width+" × "+r.height+" px");});
+        final VectorEngine.Profile mode=VectorEngine.Profile.values()[profile.getSelectedIndex()];
+        final int n=Math.min((Integer)count.getValue(),mode==VectorEngine.Profile.PHOTO?512:256),d=detail.getSelectedIndex();boolean bw=mono.isSelected(),edge=enhance.isSelected();BufferedImage source=doc.source;
+        async("Menelusuri kontur "+profile.getSelectedItem()+"…",()->ProDocument.trace(source,n,d,bw,mode,edge),r->{doc.setTrace(r);selected=-1;canvas.setTool(ProCanvas.Tool.SELECT);canvas.fit();changed("Konversi selesai · "+r.layers.size()+" warna · "+r.contourCount()+" kontur · "+r.width+" × "+r.height+" px");});
     }
     void split(){VectorEngine.Layer l=active();if(l==null||!hasTap)return;
         final float x=tapX,y=tapY;
@@ -288,6 +303,12 @@ public final class ProApp extends JPanel {
         doc.checkpoint();doc.result.layers.remove(selected);selected=-1;changed("Objek dihapus.");}
     void toggleVisible(){VectorEngine.Layer l=active();if(l==null)return;VectorEngine.Layer q=VectorEdit.copy(l);q.visible=!q.visible;replaceSelected(q,q.visible?"Objek ditampilkan.":"Objek disembunyikan.");}
     void reorder(int dir){if(active()==null)return;int dest=selected+dir;if(dest<0||dest>=doc.result.layers.size())return;doc.checkpoint();Collections.swap(doc.result.layers,selected,dest);selected=dest;changed("Urutan layer diperbarui.");}
+    void startShape(ProCanvas.Tool tool){
+        if(busy)return;
+        canvas.displayMode(false);vector.setSelected(true);setSelection(-1);canvas.setTool(tool);
+        status("Klik dan seret pada kanvas untuk menggambar. Esc batal.");
+        canvas.requestFocusInWindow();
+    }
     void startPolygon(){if(busy)return;canvas.setTool(ProCanvas.Tool.POLYGON);if(doc.source!=null){canvas.showOriginal=true;original.setSelected(true);}status("Klik titik mengikuti bentuk; tekan Enter atau Selesai bentuk manual. Esc batal.");canvas.requestFocusInWindow();}
     boolean canNodes(VectorEngine.Layer l){return l!=null&&l.visible&&l.textSpec==null&&l.commands.size()<=1500;}
     void startNodes(){
