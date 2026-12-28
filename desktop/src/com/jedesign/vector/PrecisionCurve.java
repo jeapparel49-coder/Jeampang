@@ -143,7 +143,7 @@ final class PrecisionCurve {
         for(int end:anchors)if(end>at){fit(layer,x,y,length,at,end,tolerance,0);at=end;}
         layer.commands.add('Z');layer.contours++;
     }
-    private static void fit(VectorEngine.Layer layer,float[] x,float[] y,double[] length,int lo,int hi,double tolerance,int depth){
+    static void fit(VectorEngine.Layer layer,float[] x,float[] y,double[] length,int lo,int hi,double tolerance,int depth){
         double ax=x[lo],ay=y[lo],bx=x[hi],by=y[hi],dx=bx-ax,dy=by-ay;
         double chord2=dx*dx+dy*dy,span=length[hi]-length[lo],maxLine=0;
         double tol2=tolerance*tolerance;

@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 2.1
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.2
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,6 +9,13 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
+- Ultra Precision (logo/kartun), mode awal V2.2: 32 warna / Maksimum.
+  Mengurangi serpihan warna kompresi, memilih tinta dominan dan membentuk
+  kurva bersama di batas warna. Ini mode ilustrasi bergaris dan logo,
+  bukan AI restorasi foto. Bayangan lembut dan detail kecil dapat berubah;
+  bandingkan dengan mode Ilustrasi / kartun HD atau Foto HD jika perlu.
+  Buka kembali gambar ASLI lalu konversi ulang; tidak cukup buka hasil lama.
+  Preview dan ekspor SVG/PDF tetap vektor yang dapat diedit.
 - Buka gambar PNG/JPG/BMP. Pilih Mode tracing:
   Standar (ringan) = sama seperti mesin V1.1, default 64/Seimbang.
   Logo / teks tajam = prioritaskan sudut dan bidang kecil, hingga 256 warna.
@@ -17,7 +24,7 @@ CARA PAKAI
   terutama logo dan teks. Mulai 64 warna / Maksimum. Mode ini mengutamakan
   tepi tegas; warna halus, gradasi dan detail fotografi dapat berubah.
   Gunakan mode Foto HD untuk gambar realistis; mode lama tetap tersedia.
-  Ilustrasi / kartun HD (default V2.1): pemisahan warna dengan regularisasi
+  Ilustrasi / kartun HD: pemisahan warna dengan regularisasi
   lokal, batas subpiksel bersama, dan fitting kurva. Mulai 64 warna /
   Maksimum. Cocok untuk ilustrasi bergaris/mascot; coba 128 jika perlu
   lebih banyak warna. Detail foto dan gradasi tetap terbatas.
