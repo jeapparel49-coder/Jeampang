@@ -72,7 +72,7 @@ public final class ProApp extends JPanel {
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);p.setBorder(new EmptyBorder(9,14,9,12));
         JPanel branding=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));branding.setOpaque(false);
         JLabel mark=new JLabel("JE");mark.setOpaque(true);mark.setBackground(TEAL);mark.setForeground(Color.WHITE);mark.setHorizontalAlignment(SwingConstants.CENTER);mark.setPreferredSize(new Dimension(37,37));mark.setFont(new Font("SansSerif",Font.BOLD,19));branding.add(mark);
-        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 2.3"));branding.add(names);p.add(branding,BorderLayout.WEST);
+        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 2.3.1"));branding.add(names);p.add(branding,BorderLayout.WEST);
         JPanel actions=row();actions.setOpaque(false);
         actions.add(button("Baru",()->newDocument()));actions.add(primary("Enhancer",()->new EnhancerWindow(this).setVisible(true)));actions.add(primary("Buka gambar",()->openImage()));actions.add(button("Buka proyek",()->openProject()));actions.add(button("Simpan",()->save(false)));actions.add(primary("Ekspor",()->export()));p.add(actions,BorderLayout.EAST);
         return p;

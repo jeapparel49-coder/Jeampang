@@ -14,21 +14,39 @@ final class RestoreTrace {
         int ow=Math.max(w,(int)Math.floor(w*scale)),oh=Math.max(h,(int)Math.floor(h*scale));
         if(ow==w&&oh==h)return UltraTrace.trace(input,w,h,colors,detail);
         int[] filtered=UltraTrace.smooth(input,w,h);
-        VectorEngine.Quantized q=UltraTrace.palette(filtered,w,h,colors);
+        VectorEngine.Quantized q=preservePalette(filtered,w,h,colors);
         int[] pal=q.palette.clone();
         if(pal.length==0)return new VectorEngine.Result(ow,oh);
         int ink=-1,min=Integer.MAX_VALUE;
-        for(int j=0;j<pal.length;j++){int c=pal[j],d=VectorEngine.dist(c,0xff201d1c);if(d<min){min=d;ink=j;}}
-        // Anchor the shared dark ink to actual very dark source samples;
-        // a palette trained on the interior can otherwise stain a thin
-        // black outline with nearby yellow or red interpolation colors.
+        for(int j=0;j<pal.length;j++){
+            int c=pal[j],r=VectorEngine.r(c),g=VectorEngine.g(c),b=VectorEngine.b(c);
+            if(Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))>20)continue;
+            int d=VectorEngine.dist(c,0xff201d1c);if(d<min){min=d;ink=j;}
+        }
+        // Do not collapse all dark colors into ink: preserve the brown,
+        // green, and navy regions learned independently from the source.
+        int anchor=ink;
         if(min<2200&&pal.length>2){
             long rr=0,gg=0,bb=0,n=0;
             for(int c:input){
                 int r=VectorEngine.r(c),g=VectorEngine.g(c),b=VectorEngine.b(c);
-                if((c>>>24)>=245&&Math.max(r,Math.max(g,b))<72&&b<r+10&&b<g+14){rr+=r;gg+=g;bb+=b;n++;}
+                int max=Math.max(r,Math.max(g,b)),lo=Math.min(r,Math.min(g,b));
+                if((c>>>24)>=245&&max<58&&max-lo<14){rr+=r;gg+=g;bb+=b;n++;}
             }
-            if(n>=4)pal[ink]=VectorEngine.rgb((int)(rr/n),(int)(gg/n),(int)(bb/n));
+            if(n>=4)pal[anchor]=VectorEngine.rgb((int)(rr/n),(int)(gg/n),(int)(bb/n));
+        }
+        if(min<2200&&pal.length>2){
+            // Near-identical neutral blacks should share one slot. This
+            // prevents the overlay from fragmenting at duplicate ink colors.
+            int keep=pal[ink];
+            ArrayList<Integer> distinct=new ArrayList<>();
+            for(int j=0;j<pal.length;j++){
+                int c=pal[j],r=VectorEngine.r(c),g=VectorEngine.g(c),b=VectorEngine.b(c);
+                if(j!=ink&&Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b))<15&&VectorEngine.dist(c,keep)<220)continue;
+                if(j==ink)anchor=distinct.size();
+                distinct.add(c);
+            }
+            pal=distinct.stream().mapToInt(Integer::intValue).toArray();ink=anchor;
         }
         // Reconstructed intermediate colors can fall outside the original
         // histogram, so populate every bin even for tiny input images.
@@ -43,9 +61,7 @@ final class RestoreTrace {
         int[] rgb=dest.getRGB(0,0,ow,oh,null,0,ow),labels=new int[rgb.length];
         for(int i=0;i<labels.length;i++){
             int c=rgb[i];if((c>>>24)<32){labels[i]=-1;continue;}
-            int r=VectorEngine.r(c),g=VectorEngine.g(c),b=VectorEngine.b(c),lum=(3*r+6*g+b)/10;
-            boolean dark=min<2200&&lum<86&&Math.max(r,Math.max(g,b))<118&&b<r+10&&b<g+14;
-            labels[i]=dark?ink:lookup[VectorEngine.bin(c)];
+            labels[i]=lookup[VectorEngine.bin(c)];
         }
         if(pal.length>2){
             labels=fringe(labels,rgb,pal,ow,oh,ink);
@@ -53,12 +69,21 @@ final class RestoreTrace {
             labels=fringe(labels,rgb,pal,ow,oh,ink);
             labels=VectorEngine.mergeTiny(labels,ow,oh,pal,detail,0,VectorEngine.Profile.RESTORE);
         }
-        VectorEngine.Result result=UltraTrace.traceLabels(rgb,labels,pal,ow,oh,detail,.4f);
+        VectorEngine.Result result=UltraTrace.traceLabels(rgb,labels,pal,ow,oh,detail,.6f);
         if(min<1800&&pal.length>2){
-            VectorEngine.Layer line=InkTrace.trace(rgb,ow,oh,pal[ink],detail);
+            VectorEngine.Layer line=InkTrace.trace(rgb,ow,oh,pal,ink,detail);
             if(line!=null)result.layers.add(line);
         }
         return result;
+    }
+    static VectorEngine.Quantized preservePalette(int[] rgb,int w,int h,int colors){
+        int[] sample=new int[rgb.length];int n=0;
+        for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++){
+            int i=y*w+x,c=rgb[i];if((c>>>24)<32)continue;
+            int d=Math.max(Math.max(VectorEngine.dist(c,rgb[i-1]),VectorEngine.dist(c,rgb[i+1])),Math.max(VectorEngine.dist(c,rgb[i-w]),VectorEngine.dist(c,rgb[i+w])));
+            if(d<1000||((x*31+y*17)&7)==0)sample[n++]=c;
+        }
+        return VectorEngine.quantize(n<Math.max(1,Math.min(500,rgb.length/5))?rgb:Arrays.copyOf(sample,n),colors,VectorEngine.Profile.PHOTO);
     }
     // Stable cores require a wider region on the reconstructed grid.
     // Remove narrow intermediate color ribbons, not contrasting solid ink.

@@ -33,6 +33,17 @@ public final class RestoreTraceTest {
         check(trace(single,8).contourCount()>0,"One pixel source");
         var line=new BufferedImage(96,64,BufferedImage.TYPE_INT_ARGB);g=line.createGraphics();g.setColor(Color.WHITE);g.fillRect(0,0,96,64);g.setColor(Color.BLACK);g.drawLine(4,32,90,32);g.dispose();
         check(VectorEngine.r(render(trace(line,2),96,64).getRGB(45,32))<160,"Thin line retained");
+        // V2.3 regression: dark green, brown and navy were mistaken for
+        // black ink by both the palette and the overlaid contour.
+        BufferedImage cloth=new BufferedImage(150,90,BufferedImage.TYPE_INT_ARGB);
+        g=cloth.createGraphics();g.setColor(Color.WHITE);g.fillRect(0,0,150,90);
+        g.setColor(new Color(0xff1b1915));g.fillRect(6,6,138,78);
+        int[] darkColors={0xff6b4225,0xff53422a,0xff28351e,0xff272743};
+        for(int j=0;j<4;j++){g.setColor(new Color(darkColors[j]));g.fillRect(10+j*34,12,30,66);}
+        g.dispose();
+        BufferedImage c=render(trace(cloth,32),150,90);
+        for(int j=0;j<4;j++)check(VectorEngine.dist(c.getRGB(25+j*34,45),darkColors[j])<350,"Dark fill "+j+" preserved");
+        check(VectorEngine.dist(c.getRGB(8,45),0xff1b1915)<350,"Ink outline preserved");
         File dir=new File(a.length>0?a[0]:"restore-test");dir.mkdirs();
         ProDocument d=ProDocument.fromImage(im);double width=d.widthMm,height=d.heightMm;d.setTrace(r);
         check(d.widthMm==width&&d.heightMm==height,"No print size changes");

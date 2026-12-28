@@ -4,13 +4,30 @@ import java.util.ArrayList;
  * across adjacent color regions rather than letting junctions split the line. */
 final class InkTrace {
     private static final int[] DX={0,1,0,-1},DY={-1,0,1,0};
-    static VectorEngine.Layer trace(int[] pix,int w,int h,int color,int detail){
+    static VectorEngine.Layer trace(int[] pix,int w,int h,int[] palette,int ink,int detail){
+        int color=palette[ink];
         int gw=w+2,gh=h+2,cw=w+1,ch=h+1;
         float[] field=new float[gw*gh];java.util.Arrays.fill(field,-255);
+        int[] alternative=null;
+        if(palette.length>64){
+            alternative=new int[32768];
+            for(int k=0;k<alternative.length;k++){
+                int c=VectorEngine.rgb(((k>>10)&31)*8+4,((k>>5)&31)*8+4,(k&31)*8+4),best=Integer.MAX_VALUE;
+                for(int j=0;j<palette.length;j++)if(j!=ink){
+                    int cost=VectorEngine.dist(c,palette[j]);if(cost<best){best=cost;alternative[k]=j;}
+                }
+            }
+        }
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int p=pix[y*w+x],r=VectorEngine.r(p),g=VectorEngine.g(p),b=VectorEngine.b(p),lum=(3*r+6*g+b)/10;
-            // Neutral and warm dark ink, not saturated navy or bright fills.
-            float v=(p>>>24)<32?-255:Math.min(Math.min(97-lum,130-Math.max(r,Math.max(g,b))),Math.min(r+10-b,g+14-b));
+            // Ink may be close in luminance to a colored fill. Compete
+            // against every learned non-ink color, not just a brightness
+            // cutoff. A soft signed distance permits subpixel intersections.
+            int alt=Integer.MAX_VALUE;
+            if(alternative!=null)alt=VectorEngine.dist(p,palette[alternative[VectorEngine.bin(p)]]);
+            else for(int j=0;j<palette.length;j++)if(j!=ink)alt=Math.min(alt,VectorEngine.dist(p,palette[j]));
+            float margin=(float)(Math.sqrt(alt)-Math.sqrt(VectorEngine.dist(p,color)));
+            float v=(p>>>24)<32?-255:Math.min(Math.min(93-lum,112-Math.max(r,Math.max(g,b))),margin);
             field[(y+1)*gw+x+1]=v==0?.0001f:v;
         }
         // Reflect border samples across the threshold at the crop boundary.

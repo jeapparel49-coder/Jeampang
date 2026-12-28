@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 2.3
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.3.1
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,6 +9,11 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
+- V2.3.1: perbaikan Smart Restoration agar warna gelap seperti cokelat,
+  hijau dan biru tidak otomatis disatukan menjadi tinta hitam. Palet
+  mempertahankan warna terpisah, overlay tinta bersaing dengan warna lain.
+  Buka kembali sumber dan konversi ulang. Hasil lama tidak berubah
+  otomatis. Detail sumber masih terbatas, hasil harus diperiksa.
 - Smart Restoration (low-res), mode awal V2.3: 32 warna / Maksimum.
   Buka gambar asli (misal 459 x 612); tidak perlu Enhancer dahulu.
   Mesin membangun kisi warna hingga 3x per sisi (maksimum 3,2 MP),
