@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 2.0
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.1
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -13,10 +13,14 @@ CARA PAKAI
   Standar (ringan) = sama seperti mesin V1.1, default 64/Seimbang.
   Logo / teks tajam = prioritaskan sudut dan bidang kecil, hingga 256 warna.
   Foto HD = hingga 512 warna, detail Maksimum, opsional Pertegas tepi foto.
-  Kurva presisi (default V1.4) = pembersihan warna transisi dan fitting kurva Bezier,
+  Kurva presisi = pembersihan warna transisi dan fitting kurva Bezier,
   terutama logo dan teks. Mulai 64 warna / Maksimum. Mode ini mengutamakan
   tepi tegas; warna halus, gradasi dan detail fotografi dapat berubah.
   Gunakan mode Foto HD untuk gambar realistis; mode lama tetap tersedia.
+  Ilustrasi / kartun HD (default V2.1): pemisahan warna dengan regularisasi
+  lokal, batas subpiksel bersama, dan fitting kurva. Mulai 64 warna /
+  Maksimum. Cocok untuk ilustrasi bergaris/mascot; coba 128 jika perlu
+  lebih banyak warna. Detail foto dan gradasi tetap terbatas.
   Label Hasil utama menunjukkan mode konversi utama terakhir (untuk
   sesi aktif). Mengubah dropdown saja tidak mengubah hasil sebelumnya;
   jalankan Ubah menjadi vektor lagi bila ingin konversi ulang.
@@ -131,3 +135,16 @@ IMAGE ENHANCER V2.0
 - Perubahan V1.3/V1.4: mesin vektor lama dan tracing satu warna V1.4 tetap
   ada. Android tidak diubah. Untuk teks/logo yang sangat buram, tracing
   warna atau pengetikan ulang biasanya lebih dapat dikendalikan.
+
+V2.1 — ILLUSTRATION TRACE
+- Mesin baru terpisah dari Kurva presisi V2.0 dan mode sebelumnya.
+- Uji lokal dengan gambar ilustrasi yang diberikan pengguna (1152 × 1536):
+  64 warna / Maksimum, render vektor dibandingkan dengan sumber pada
+  resolusi asli: RMSE RGB 13,18 (Kurva presisi) menjadi 6,61 (Ilustrasi).
+  Ini bukan pengukuran ketajaman absolut, dan bukan jaminan semua gambar.
+  Jalur pada versi baru lebih banyak daripada mode presisi lama;
+  jika zoom terasa berat, gunakan mode Standar atau detail Tinggi.
+- Vektor tetap berupa path, bukan embedding raster. Detail JPEG, shading
+  kompleks dan artefak kompresi mungkin masih terlihat pada zoom tinggi.
+- Tidak mengirim gambar ke internet saat tracing. Enhancer dan AI online
+  opsional tetap seperti V2.0. Gambar uji pribadi tidak ada dalam ZIP.

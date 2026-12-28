@@ -100,7 +100,7 @@ final class VectorEngine {
     static int r(int c){return (c>>>16)&255;} static int g(int c){return(c>>>8)&255;} static int b(int c){return c&255;}
     static int dist(int a,int c){int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);return x*x+y*y+z*z;}
     static int nearest(int c,int[] p){int k=0,best=Integer.MAX_VALUE;for(int i=0;i<p.length;i++){int d=dist(c,p[i]);if(d<best){k=i;best=d;}}return k;}
-    enum Profile { CLASSIC, LOGO, PHOTO, PRECISION }
+    enum Profile { CLASSIC, LOGO, PHOTO, PRECISION, ILLUSTRATION }
     private static int metric(int a,int c,Profile profile){
         if(profile!=Profile.PHOTO)return dist(a,c);
         int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);
@@ -162,6 +162,7 @@ final class VectorEngine {
         if(profile==Profile.LOGO){maxSize=detail<=1?3:1;maxDist=detail<=1?650:220;}
         if(profile==Profile.PRECISION){maxSize=5;maxDist=4000;}
         if(profile==Profile.PHOTO){maxSize=detail<=1?12:6;maxDist=detail<=1?1250:650;}
+        if(profile==Profile.ILLUSTRATION){maxSize=detail<=1?16:8;maxDist=detail<=1?2000:1150;}
         for(int k=0;k<input.length;k++){
             int color=input[k];if(seen[k]||color<0)continue;
             int tail=1,head=0,nt=0;queue[0]=k;seen[k]=true;
@@ -190,6 +191,7 @@ final class VectorEngine {
     }
     static Result trace(int[] pix,int w,int h,int colors,int detail,boolean mono,Profile profile){
         if(w<1||h<1||pix.length!=w*h)throw new IllegalArgumentException("Ukuran gambar tidak valid");
+        if(profile==Profile.ILLUSTRATION&&!mono)return IllustrationTrace.trace(pix,w,h,colors,detail);
         Result out=new Result(w,h);
         Quantized q=mono?null:quantize(pix,colors,profile);
         int[] pal=mono?new int[]{0xff000000,0xffffffff}:q.palette;

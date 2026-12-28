@@ -27,7 +27,7 @@ public final class ProApp extends JPanel {
     final JProgressBar progress=new JProgressBar();
     final JSpinner count=new JSpinner(new SpinnerNumberModel(64,2,256,1));
     final JComboBox<String> detail=new JComboBox<>(new String[]{"Ringan","Seimbang","Tinggi","Maksimum"});
-    final JComboBox<String> profile=new JComboBox<>(new String[]{"Standar (ringan)","Logo / teks tajam","Foto HD","Kurva presisi"});
+    final JComboBox<String> profile=new JComboBox<>(new String[]{"Standar (ringan)","Logo / teks tajam","Foto HD","Kurva presisi","Ilustrasi / kartun HD"});
     final JCheckBox mono=new JCheckBox("Hitam putih"),sharp=new JCheckBox("Vektor tajam otomatis",true),enhance=new JCheckBox("Pertegas tepi foto",true);
     final JToggleButton select=new JToggleButton("Pilih / geser"),pan=new JToggleButton("Pan"),nodes=new JToggleButton("Node"),polygon=new JToggleButton("Kurva manual"),rect=new JToggleButton("Kotak"),ellipse=new JToggleButton("Elips"),line=new JToggleButton("Garis");
     final JToggleButton original=new JToggleButton("Asli"),vector=new JToggleButton("Vektor",true);
@@ -38,7 +38,7 @@ public final class ProApp extends JPanel {
 
     public ProApp(){
         super(new BorderLayout(0,0));setBackground(BG);doc.heightMm=147;
-        profile.setSelectedIndex(3);detail.setSelectedIndex(3);
+        profile.setSelectedIndex(4);detail.setSelectedIndex(3);
         if(count.getEditor() instanceof JSpinner.DefaultEditor){JTextField tf=((JSpinner.DefaultEditor)count.getEditor()).getTextField();tf.setBackground(FIELD);tf.setForeground(TEXT);tf.setCaretColor(TEXT);}
         canvas=new ProCanvas(this);canvas.sharp=true;
         add(header(),BorderLayout.NORTH);
@@ -72,7 +72,7 @@ public final class ProApp extends JPanel {
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);p.setBorder(new EmptyBorder(9,14,9,12));
         JPanel branding=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));branding.setOpaque(false);
         JLabel mark=new JLabel("JE");mark.setOpaque(true);mark.setBackground(TEAL);mark.setForeground(Color.WHITE);mark.setHorizontalAlignment(SwingConstants.CENTER);mark.setPreferredSize(new Dimension(37,37));mark.setFont(new Font("SansSerif",Font.BOLD,19));branding.add(mark);
-        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 2.0"));branding.add(names);p.add(branding,BorderLayout.WEST);
+        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 2.1"));branding.add(names);p.add(branding,BorderLayout.WEST);
         JPanel actions=row();actions.setOpaque(false);
         actions.add(button("Baru",()->newDocument()));actions.add(primary("Enhancer",()->new EnhancerWindow(this).setVisible(true)));actions.add(primary("Buka gambar",()->openImage()));actions.add(button("Buka proyek",()->openProject()));actions.add(button("Simpan",()->save(false)));actions.add(primary("Ekspor",()->export()));p.add(actions,BorderLayout.EAST);
         return p;
@@ -109,9 +109,9 @@ public final class ProApp extends JPanel {
         int i=profile.getSelectedIndex();
         SpinnerNumberModel m=(SpinnerNumberModel)count.getModel();
         m.setMaximum(i==2?512:256);count.setValue(i==2?256:64);
-        detail.setSelectedIndex(i==2||i==3?3:i==1?2:1);
+        detail.setSelectedIndex(i==2||i==3||i==4?3:i==1?2:1);
         enhance.setEnabled(!busy&&i==2&&!mono.isSelected());
-        status(i==3?"Kurva presisi: tepi logo/teks lebih bersih; warna gradasi bisa berubah.":i==2?"Foto HD: lebih banyak warna dan detail; bisa lebih lama.":i==1?"Logo / teks: pertahankan sudut dan detail kecil.":"Standar: cepat dan ringan.");
+        status(i==4?"Ilustrasi / kartun HD: batas subpiksel dan warna halus untuk gambar bergaris.":i==3?"Kurva presisi: tepi logo/teks lebih bersih; warna gradasi bisa berubah.":i==2?"Foto HD: lebih banyak warna dan detail; bisa lebih lama.":i==1?"Logo / teks: pertahankan sudut dan detail kecil.":"Standar: cepat dan ringan.");
     }
     JPanel workspace(){
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);

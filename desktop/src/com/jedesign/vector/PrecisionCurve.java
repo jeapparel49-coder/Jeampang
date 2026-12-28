@@ -118,7 +118,8 @@ final class PrecisionCurve {
     }
     /** Fit a closed contour sampled at fractional pixel positions. The mask
      * already has subpixel interpolation, so avoid the grid-stair filter. */
-    static void appendSampled(VectorEngine.Layer layer,List<VectorEngine.Point> p){
+    static void appendSampled(VectorEngine.Layer layer,List<VectorEngine.Point> p){appendSampled(layer,p,.29);}
+    static void appendSampled(VectorEngine.Layer layer,List<VectorEngine.Point> p,double tolerance){
         int n=p.size(),start=0;
         if(n<3)return;
         if(n<=8){VectorEngine.appendContour(layer,p,false);return;}
@@ -139,7 +140,7 @@ final class PrecisionCurve {
             if(den>3&&((dx*ex+dy*ey)/den)<.12)anchors.add(i);
         }
         layer.commands.add('M',x[0],y[0]);int at=0;
-        for(int end:anchors)if(end>at){fit(layer,x,y,length,at,end,.29,0);at=end;}
+        for(int end:anchors)if(end>at){fit(layer,x,y,length,at,end,tolerance,0);at=end;}
         layer.commands.add('Z');layer.contours++;
     }
     private static void fit(VectorEngine.Layer layer,float[] x,float[] y,double[] length,int lo,int hi,double tolerance,int depth){
