@@ -25,7 +25,7 @@ final class ProCanvas extends JComponent {
         g.setColor(new Color(0xffe9edf1));g.fillRect(12,0,12,12);g.fillRect(0,12,12,12);g.dispose();
         return new TexturePaint(b,new Rectangle(0,0,24,24));
     }
-    enum Tool{SELECT,PAN,NODES,POLYGON,RECT,ELLIPSE,LINE}
+    enum Tool{SELECT,PAN,NODES,POLYGON,RECT,ELLIPSE,LINE,COLOR_REGION}
     Tool tool=Tool.SELECT;
     final ArrayList<VectorEngine.Point> draft=new ArrayList<>();
     private Point press,last;
@@ -59,7 +59,7 @@ final class ProCanvas extends JComponent {
         });
         addFocusListener(new FocusAdapter(){public void focusLost(FocusEvent e){space=false;cursor();}});
     }
-    void cursor(){setCursor(Cursor.getPredefinedCursor(tool==Tool.PAN||space?Cursor.HAND_CURSOR:tool==Tool.POLYGON||tool==Tool.NODES||isShape()?Cursor.CROSSHAIR_CURSOR:Cursor.DEFAULT_CURSOR));}
+    void cursor(){setCursor(Cursor.getPredefinedCursor(tool==Tool.PAN||space?Cursor.HAND_CURSOR:tool==Tool.POLYGON||tool==Tool.NODES||isShape()||tool==Tool.COLOR_REGION?Cursor.CROSSHAIR_CURSOR:Cursor.DEFAULT_CURSOR));}
     boolean isShape(){return tool==Tool.RECT||tool==Tool.ELLIPSE||tool==Tool.LINE;}
     void setTool(Tool t){
         if(t!=Tool.POLYGON)draft.clear();
@@ -217,6 +217,10 @@ final class ProCanvas extends JComponent {
             else {
                 double left=Math.min(x,ex),top=Math.min(y,ey),ww=Math.abs(x-ex),hh=Math.abs(y-ey);
                 Shape shape=tool==Tool.ELLIPSE?new Ellipse2D.Double(left,top,ww,hh):new Rectangle2D.Double(left,top,ww,hh);
+                if(tool==Tool.COLOR_REGION){
+                    g.setColor(new Color(0x3300bbd0,true));g.fill(shape);g.setColor(Color.WHITE);
+                    g.setStroke(new BasicStroke(1.5f,BasicStroke.CAP_BUTT,BasicStroke.JOIN_MITER,10,new float[]{5,4},0));
+                }
                 g.draw(shape);
             }
         }
@@ -239,7 +243,7 @@ final class ProCanvas extends JComponent {
         objectDrag=resizeDrag=shapeDrag=false;resizeX=resizeY=1;if(panDrag)return;if(!SwingUtilities.isLeftMouseButton(e))return;
         float x=wx(e.getX()),y=wy(e.getY());
         if(tool==Tool.POLYGON)return;
-        if(isShape()){if(inside(x,y)){shapeDrag=true;shapeX=shapeEndX=x;shapeY=shapeEndY=y;}return;}
+        if(isShape()||tool==Tool.COLOR_REGION){if(inside(x,y)){shapeDrag=true;shapeX=shapeEndX=x;shapeY=shapeEndY=y;}return;}
         if(showOriginal)return;
         if(tool==Tool.SELECT&&app.active()!=null&&app.active().visible){
             Rectangle2D b=selectionBounds(app.active());
@@ -287,6 +291,12 @@ final class ProCanvas extends JComponent {
     }
     private void finishShape(MouseEvent e){
         updateShape(e);float dx=shapeEndX-shapeX,dy=shapeEndY-shapeY,cx=(shapeEndX+shapeX)/2,cy=(shapeEndY+shapeY)/2;
+        if(tool==Tool.COLOR_REGION){
+            float x=shapeX,y=shapeY,ex=shapeEndX,ey=shapeEndY;
+            setTool(Tool.SELECT);
+            app.colorRegion(x,y,ex,ey);
+            return;
+        }
         if(tool==Tool.LINE){
             float length=(float)Math.hypot(dx,dy);if(length<=.001f)return;
             float thickness=Math.max(.001f,(float)(app.doc.result.height/app.doc.heightMm));

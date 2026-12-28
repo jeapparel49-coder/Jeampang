@@ -116,6 +116,32 @@ final class PrecisionCurve {
         layer.commands.add('Z');layer.contours++;
         return true;
     }
+    /** Fit a closed contour sampled at fractional pixel positions. The mask
+     * already has subpixel interpolation, so avoid the grid-stair filter. */
+    static void appendSampled(VectorEngine.Layer layer,List<VectorEngine.Point> p){
+        int n=p.size(),start=0;
+        if(n<3)return;
+        if(n<=8){VectorEngine.appendContour(layer,p,false);return;}
+        for(int i=1;i<n;i++)if(p.get(i).x<p.get(start).x||(p.get(i).x==p.get(start).x&&p.get(i).y<p.get(start).y))start=i;
+        float[] x=new float[n+1],y=new float[n+1];double[] length=new double[n+1];
+        TreeSet<Integer> anchors=new TreeSet<>();
+        anchors.add(0);anchors.add(n);anchors.add(n/2);
+        for(int i=0;i<=n;i++){
+            VectorEngine.Point a=p.get((start+i)%n);x[i]=a.x;y[i]=a.y;
+            if(i>0)length[i]=length[i-1]+Math.hypot(x[i]-x[i-1],y[i]-y[i-1]);
+            if(i>0&&i<n&&i%384==0)anchors.add(i);
+        }
+        // Keep genuine corners supported by several pixels on either side.
+        for(int i=1;i<n;i++){
+            int a=(i+n-3)%n,b=(i+3)%n;
+            double dx=x[i]-x[a],dy=y[i]-y[a],ex=x[b]-x[i],ey=y[b]-y[i];
+            double den=Math.hypot(dx,dy)*Math.hypot(ex,ey);
+            if(den>3&&((dx*ex+dy*ey)/den)<.12)anchors.add(i);
+        }
+        layer.commands.add('M',x[0],y[0]);int at=0;
+        for(int end:anchors)if(end>at){fit(layer,x,y,length,at,end,.29,0);at=end;}
+        layer.commands.add('Z');layer.contours++;
+    }
     private static void fit(VectorEngine.Layer layer,float[] x,float[] y,double[] length,int lo,int hi,double tolerance,int depth){
         double ax=x[lo],ay=y[lo],bx=x[hi],by=y[hi],dx=bx-ax,dy=by-ay;
         double chord2=dx*dx+dy*dy,span=length[hi]-length[lo],maxLine=0;

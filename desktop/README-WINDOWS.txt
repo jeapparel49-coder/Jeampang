@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 1.3
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.0
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -13,10 +13,24 @@ CARA PAKAI
   Standar (ringan) = sama seperti mesin V1.1, default 64/Seimbang.
   Logo / teks tajam = prioritaskan sudut dan bidang kecil, hingga 256 warna.
   Foto HD = hingga 512 warna, detail Maksimum, opsional Pertegas tepi foto.
-  Kurva presisi = pembersihan warna transisi dan fitting kurva Bezier,
+  Kurva presisi (default V1.4) = pembersihan warna transisi dan fitting kurva Bezier,
   terutama logo dan teks. Mulai 64 warna / Maksimum. Mode ini mengutamakan
   tepi tegas; warna halus, gradasi dan detail fotografi dapat berubah.
   Gunakan mode Foto HD untuk gambar realistis; mode lama tetap tersedia.
+  Label Hasil utama menunjukkan mode konversi utama terakhir (untuk
+  sesi aktif). Mengubah dropdown saja tidak mengubah hasil sebelumnya;
+  jalankan Ubah menjadi vektor lagi bila ingin konversi ulang.
+- Trace satu warna (area): buka gambar, klik tombol ini untuk melihat
+  sumber asli, lalu seret kotak mengelilingi teks/logo. Pada dialog klik
+  warna yang diinginkan pada preview kiri, atur toleransi hingga mask
+  kanan sesuai, lalu OK. Satu layer kurva dengan isi warna solid dan
+  latar transparan ditambahkan di posisi area asli. Layer lama tetap
+  utuh; gunakan panel layer untuk menyembunyikan/hapus objek lama bila
+  diperlukan, atau buka gambar sebagai dokumen baru untuk hasil teks
+  saja. Undo/Redo, edit isi dan node (batas node lama) tetap bekerja.
+  Opsi Kurangi bintik membuang kontur/lubang yang luasnya <2 px persegi.
+  Mask thumbnail adalah perkiraan; hasil sebenarnya memakai sumber
+  penuh dengan interpolasi batas subpiksel, bentuk tetap perkiraan.
   Klik Ubah menjadi vektor; foto rumit perlu waktu dan memori lebih banyak.
   Mulai 128-256 warna; tambah ke 512 bila ingin detail warna lebih banyak.
 - Klik bidang pada kanvas untuk memilih kelompok warna; Pisahkan bidang
@@ -40,7 +54,7 @@ CARA PAKAI
   diekspor sebagai kurva untuk menjaga bentuk. PNG raster berdasarkan DPI.
   EPS hanya untuk warna solid tanpa transparansi/gradasi pada versi ini.
 
-BATASAN V1.3
+BATASAN VEKTOR
 - Foto HD tetap merupakan pendekatan bidang warna vektor, bukan restorasi
   foto AI. Foto asli buram tidak akan pulih sempurna. Gradasi linear manual
   tersedia. Tidak ada OCR/pemulihan font asli. Kurva presisi tetap
@@ -64,7 +78,8 @@ BATASAN V1.3
 - PNG dibatasi 35 MP dan 16000 px per sisi.
 - Pengujian mesin, format proyek, ekspor dan layout desktop headless berhasil
   di Linux; peluncuran EXE aktual memerlukan build serta uji Windows.
-- Proses gambar dan desain lokal/offline; tidak ada koneksi jaringan aplikasi.
+- Proses editor vektor dan Enhancer offline tidak memerlukan koneksi jaringan.
+  Fitur AI online Enhancer adalah satu-satunya koneksi opsional aplikasi.
   Build GitHub perlu koneksi internet. Tidak ada gambar sampel pribadi dalam
   kode atau paket ini.
 
@@ -73,3 +88,46 @@ Buka PowerShell pada folder desktop dan jalankan:
   .\build.ps1
 Hasil: desktop\build\JE-DESIGN-VECTOR-PRO-WINDOWS.zip
 Atau gunakan workflow GitHub: Build JE DESIGN VECTOR PRO Windows.
+
+IMAGE ENHANCER V2.0
+- Klik tombol Enhancer pada toolbar utama. Jika sumber editor sudah ada,
+  sumber ini dipakai sebagai awal. Untuk detail maksimal klik Buka gambar
+  asli. Pembacaan dibatasi 4096 px / 8 MP; sumber besar disubsampling.
+- Offline: pilih skala 1×/2×/4×/8×, pengurangan noise, ketajaman.
+  Klik Proses offline. CPU, interpolasi bicubic dan penajaman lokal;
+  tidak menggunakan model AI, tidak memerlukan akun atau internet.
+  Ukuran keluaran maksimum 8192 px per sisi / 24 MP; skala otomatis
+  dibatasi dan dimensi yang sesungguhnya ditampilkan.
+- Hapus latar sederhana: klik warna latar pada preview Sebelum atau pilih
+  warna. Ubah toleransi. Algoritma menghapus warna serupa yang tersambung
+  ke tepi gambar, bukan segmentasi orang/objek AI. Periksa transparansi.
+- Bandingkan preview Sebelum/Sesudah dengan zoom bersama dan drag.
+  Perubahan pengaturan memerlukan proses ulang sebelum ekspor.
+- Pilih 150, 300 atau 600 DPI. Biarkan lebar cm kosong untuk mempertahankan
+  dimensi piksel hasil. Isi lebar untuk membuat ukuran raster sesuai DPI;
+  tinggi mengikuti rasio. Batas 8192 px / 24 MP; ukuran terlalu besar
+  ditolak. PNG menyimpan alpha dan metadata DPI (pHYs), bukan sekadar label.
+  DPI tidak memulihkan detail sumber yang hilang; periksa hasil cetak.
+- Simpan PNG sendiri atau pilih Gunakan untuk tracing vektor. Proyek
+  baru menggunakan sumber yang dibatasi 4 MP untuk menjaga performa.
+  Klik Ubah menjadi vektor, lalu ekspor PDF/SVG vektor seperti biasa.
+  Simpan PNG resolusi penuh terlebih dahulu bila diperlukan.
+- AI online (opsional): Real-ESRGAN melalui Replicate. Perlu internet,
+  akun/token Replicate dan mungkin saldo. Periksa kebijakan & biaya:
+  https://replicate.com/nightmareai/real-esrgan
+  https://replicate.com/docs/reference/http
+  Aplikasi meminta persetujuan setiap upload. Token dimasukkan pada
+  dialog aplikasi (jangan kirim ke chat), tidak disimpan ke konfigurasi,
+  log, proyek atau Git. Permintaan hanya dikirim saat tombol AI online
+  dikonfirmasi. Input PNG maksimal 700 KB untuk data URI; jika lebih
+  besar, gunakan mode offline atau input yang lebih kecil. Hasil AI
+  dibatasi 24 MP / 8192 px dan alpha sumber dipertahankan secara lokal.
+  Layanan dapat menyimpan data sesuai kebijakan; jangan kirim data rahasia.
+  Jika koneksi gagal/timeout, periksa prediksi di akun sebelum mengulang
+  karena permintaan sebelumnya dapat tetap dikenai biaya.
+  Koneksi API aktual belum diuji dengan token/saldo; protokol diuji
+  dengan respons simulasi. Hasil AI dapat mengubah detail, teks, atau
+  bentuk logo. Tidak menjamin pemulihan identik.
+- Perubahan V1.3/V1.4: mesin vektor lama dan tracing satu warna V1.4 tetap
+  ada. Android tidak diubah. Untuk teks/logo yang sangat buram, tracing
+  warna atau pengetikan ulang biasanya lebih dapat dikendalikan.
