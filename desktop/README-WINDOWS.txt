@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 2.2
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.3
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,7 +9,18 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
-- Ultra Precision (logo/kartun), mode awal V2.2: 32 warna / Maksimum.
+- Smart Restoration (low-res), mode awal V2.3: 32 warna / Maksimum.
+  Buka gambar asli (misal 459 x 612); tidak perlu Enhancer dahulu.
+  Mesin membangun kisi warna hingga 3x per sisi (maksimum 3,2 MP),
+  membersihkan pita warna tepi yang sempit, mengikuti batas subpiksel
+  dengan kurva dan mempertahankan tinta gelap dalam layer tambahan.
+  Pada gambar besar, mode dapat kembali ke Ultra Precision. Ini bukan
+  pemulihan detail oleh AI. Warna, bayangan dan ketebalan garis dapat
+  berubah; jumlah kontur dapat lebih banyak. Hasil SVG/PDF adalah
+  jalur vektor, bukan gambar yang sekadar diperbesar. Mode V2.2 tetap
+  tersedia untuk perbandingan. DPI dan ukuran cetak tidak berubah otomatis.
+  Untuk foto realistis gunakan Foto HD / Enhancer, bukan mode ini.
+- Ultra Precision (logo/kartun), mode lama V2.2: 32 warna / Maksimum.
   Mengurangi serpihan warna kompresi, memilih tinta dominan dan membentuk
   kurva bersama di batas warna. Ini mode ilustrasi bergaris dan logo,
   bukan AI restorasi foto. Bayangan lembut dan detail kecil dapat berubah;

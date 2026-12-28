@@ -128,6 +128,10 @@ final class UltraTrace {
             ids=VectorEngine.mergeTiny(ids,w,h,pal,detail,0,VectorEngine.Profile.ULTRA);
             ids=VectorEngine.mergeTiny(ids,w,h,pal,detail,1,VectorEngine.Profile.ULTRA);
         }
+        return traceLabels(pixels,ids,pal,w,h,detail,.35f);
+    }
+    static VectorEngine.Result traceLabels(int[] pixels,int[] ids,int[] pal,int w,int h,int detail,float seam){
+        VectorEngine.Result out=new VectorEngine.Result(w,h);
         int gw=w+2,gh=h+2,cw=w+1,ch=h+1;
         int[] grid=new int[gw*gh];Arrays.fill(grid,-1);
         int[] rgb=new int[gw*gh];
@@ -136,7 +140,7 @@ final class UltraTrace {
         VectorEngine.Layer[] layers=new VectorEngine.Layer[pal.length];
         // Slight seam overlap hides multi-color junction gaps without the
         // old 1-pixel stroke overpainting fine detail.
-        for(int i=0;i<pal.length;i++){layers[i]=new VectorEngine.Layer(pal[i]);layers[i].seamStroke=.35f;}
+        for(int i=0;i<pal.length;i++){layers[i]=new VectorEngine.Layer(pal[i]);layers[i].seamStroke=seam;}
         int total=0,contours=0;
         for(int y=0;y<ch;y++)for(int x=0;x<cw;x++){
             int at=y*gw+x,cell=y*cw+x;

@@ -1,0 +1,45 @@
+package com.jedesign.vector;
+import java.awt.*;
+import java.awt.geom.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.Arrays;
+import javax.swing.SwingUtilities;
+public final class RestoreTraceTest {
+    static void check(boolean ok,String s){if(!ok)throw new AssertionError(s);}
+    static VectorEngine.Result trace(BufferedImage im,int n){return ProDocument.trace(im,n,3,false,VectorEngine.Profile.RESTORE,false);}
+    static BufferedImage render(VectorEngine.Result r,int w,int h){
+        BufferedImage b=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);Graphics2D g=b.createGraphics();
+        g.scale(w/(double)r.width,h/(double)r.height);ProDocument.render(g,r);g.dispose();return b;
+    }
+    public static void main(String[] a)throws Exception{
+        BufferedImage im=new BufferedImage(120,100,BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g=im.createGraphics();g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(Color.BLACK);g.fill(new Ellipse2D.Double(8,12,104,76));
+        g.setColor(new Color(0xffeac52e));g.fill(new Ellipse2D.Double(12,16,96,68));
+        g.setColor(new Color(0xff15274e));g.fillRect(24,42,25,22);
+        g.setColor(Color.RED);g.fillRect(71,42,25,22);
+        g.setComposite(AlphaComposite.Clear);g.fillRect(54,44,12,12);g.dispose();
+        int[] original=im.getRGB(0,0,120,100,null,0,120);
+        var r=trace(im,16);check(r.width==360&&r.height==300,"Reconstruction grid");
+        check(Arrays.equals(original,im.getRGB(0,0,120,100,null,0,120)),"Source unchanged");
+        BufferedImage b=render(r,120,100);check((b.getRGB(3,3)>>>24)==0&&(b.getRGB(60,50)>>>24)==0,"Transparent opening");
+        check(VectorEngine.dist(b.getRGB(34,50),0xff15274e)<2500,"Saturated navy retained");
+        check(VectorEngine.dist(b.getRGB(82,50),0xffff0000)<2500,"Red fill retained");
+        check(VectorEngine.dist(b.getRGB(60,14),Color.BLACK.getRGB())<3500,"Dark outline retained");
+        check(r.svg(210).contains("q")&&!r.svg(210).contains("<image"),"Curves, not embedded raster");
+        check(IllustrationTest.error(im,b)<24,"Color error bounded");
+        var single=new BufferedImage(1,1,BufferedImage.TYPE_INT_ARGB);single.setRGB(0,0,0xffd52e2e);
+        check(trace(single,8).contourCount()>0,"One pixel source");
+        var line=new BufferedImage(96,64,BufferedImage.TYPE_INT_ARGB);g=line.createGraphics();g.setColor(Color.WHITE);g.fillRect(0,0,96,64);g.setColor(Color.BLACK);g.drawLine(4,32,90,32);g.dispose();
+        check(VectorEngine.r(render(trace(line,2),96,64).getRGB(45,32))<160,"Thin line retained");
+        File dir=new File(a.length>0?a[0]:"restore-test");dir.mkdirs();
+        ProDocument d=ProDocument.fromImage(im);double width=d.widthMm,height=d.heightMm;d.setTrace(r);
+        check(d.widthMm==width&&d.heightMm==height,"No print size changes");
+        File f=new File(dir,"restore.jevp");ProDocument.saveProject(d,f);var reopened=ProDocument.openProject(f);
+        check(reopened.result.width==360&&reopened.source.getWidth()==120&&UltraTraceTest.count(reopened.result)==UltraTraceTest.count(r),"Roundtrip");
+        ProExport.svg(reopened,new File(dir,"restore.svg"));ProExport.pdf(reopened,new File(dir,"restore.pdf"));
+        SwingUtilities.invokeAndWait(()->{ProApp p=new ProApp();check(p.profile.getSelectedIndex()==6&&p.detail.getSelectedIndex()==3&&((Number)p.count.getValue()).intValue()==32,"Default");p.profile.setSelectedIndex(5);check(((Number)p.count.getValue()).intValue()==32&&p.detail.getSelectedIndex()==3,"Ultra mode retained");});
+        System.out.println("PASS: Smart Restoration, fine grid, true curves, colors, transparency, thin line, project, SVG/PDF, UI.");
+    }
+}
