@@ -131,6 +131,9 @@ final class UltraTrace {
         return traceLabels(pixels,ids,pal,w,h,detail,.35f);
     }
     static VectorEngine.Result traceLabels(int[] pixels,int[] ids,int[] pal,int w,int h,int detail,float seam){
+        return traceLabels(pixels,ids,pal,w,h,detail,seam,false);
+    }
+    static VectorEngine.Result traceLabels(int[] pixels,int[] ids,int[] pal,int w,int h,int detail,float seam,boolean studio){
         VectorEngine.Result out=new VectorEngine.Result(w,h);
         int gw=w+2,gh=h+2,cw=w+1,ch=h+1;
         int[] grid=new int[gw*gh];Arrays.fill(grid,-1);
@@ -166,7 +169,7 @@ final class UltraTrace {
                     double area=0;for(int i=0;i<ring.size();i++){var a=ring.get(i);var b=ring.get((i+1)%ring.size());area+=(double)a.x*b.y-(double)b.x*a.y;}
                     if(Math.abs(area)<.12)continue;
                     int before=layers[c].commands.size();
-                    SharedCurve.append(layers[c],ring,joins,detail);
+                    SharedCurve.append(layers[c],ring,joins,detail,studio);
                     total+=layers[c].commands.size()-before;
                     if(++contours>130000||total>1000000)throw new IllegalArgumentException("Gambar terlalu rumit. Kurangi detail atau jumlah warna.");
                 }

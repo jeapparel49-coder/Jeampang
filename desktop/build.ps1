@@ -37,11 +37,13 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Ultra precision tests failed.' }
     & java '-Djava.awt.headless=true' -cp "$classes;$testClasses" com.jedesign.vector.RestoreTraceTest (Join-Path $build 'restore-results')
     if ($LASTEXITCODE -ne 0) { throw 'Smart restoration tests failed.' }
+    & java '-Djava.awt.headless=true' -cp "$classes;$testClasses" com.jedesign.vector.StudioTraceTest (Join-Path $build 'studio-results')
+    if ($LASTEXITCODE -ne 0) { throw 'Studio precision tests failed.' }
 }
 $jar = Join-Path $input 'JE-Design-Vector-Pro.jar'
 & jar --create --file $jar --main-class com.jedesign.vector.ProApp -C $classes .
 if ($LASTEXITCODE -ne 0) { throw 'JAR creation failed.' }
-& jpackage --type app-image --dest $dist --input $input --name JE-Design-Vector-Pro --main-jar JE-Design-Vector-Pro.jar --main-class com.jedesign.vector.ProApp --app-version 2.3.1 --vendor 'JE DESIGN' --java-options '-Xmx1536m' --add-modules java.desktop
+& jpackage --type app-image --dest $dist --input $input --name JE-Design-Vector-Pro --main-jar JE-Design-Vector-Pro.jar --main-class com.jedesign.vector.ProApp --app-version 2.4.0 --vendor 'JE DESIGN' --java-options '-Xmx1536m' --add-modules java.desktop
 if ($LASTEXITCODE -ne 0) { throw 'Windows app-image build failed.' }
 $app = Join-Path $dist 'JE-Design-Vector-Pro'
 $exe = Join-Path $app 'JE-Design-Vector-Pro.exe'

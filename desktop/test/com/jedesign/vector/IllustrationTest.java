@@ -47,7 +47,7 @@ public class IllustrationTest {
         check(read.result.contourCount()==result.contourCount(),"Project round trip");
         ProExport.svg(read,new File(dir,"illustration.svg"));ProExport.pdf(read,new File(dir,"illustration.pdf"));
         String svg=read.result.svg(210);check(svg.contains("q")&&!svg.contains("<image"),"True vector SVG");
-        SwingUtilities.invokeAndWait(()->{ProApp app=new ProApp();check(app.profile.getSelectedIndex()==6&&app.detail.getSelectedIndex()==3,"Smart Restoration default");app.profile.setSelectedIndex(3);check(app.detail.getSelectedIndex()==3&&((Number)app.count.getValue()).intValue()==64,"Legacy precision retained");});
+        SwingUtilities.invokeAndWait(()->{ProApp app=new ProApp();check(app.profile.getSelectedIndex()==7&&app.detail.getSelectedIndex()==3,"Studio Precision default");app.profile.setSelectedIndex(3);check(app.detail.getSelectedIndex()==3&&((Number)app.count.getValue()).intValue()==64,"Legacy precision retained");});
         System.out.println("PASS: illustration color fidelity, subpixel curves, junctions, transparency, randomized topology, UI, project/PDF/SVG.");
     }
 }

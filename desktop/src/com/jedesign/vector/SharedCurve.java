@@ -8,6 +8,9 @@ final class SharedCurve {
         int c=Float.compare(a.x,b.x);return c==0?Float.compare(a.y,b.y):c;
     }
     static void append(VectorEngine.Layer l,ArrayList<VectorEngine.Point> ring,ArrayList<Integer> joins,int detail){
+        append(l,ring,joins,detail,false);
+    }
+    static void append(VectorEngine.Layer l,ArrayList<VectorEngine.Point> ring,ArrayList<Integer> joins,int detail,boolean studio){
         int n=ring.size();if(n<3)return;
         if(joins.isEmpty()){
             // Choose two deterministic extremal anchors for closed 2-color rings.
@@ -21,16 +24,19 @@ final class SharedCurve {
             int a=joins.get(j),b=j+1==joins.size()?first+n:joins.get(j+1);
             int len=b-a+1;if(len<2)continue;
             ArrayList<VectorEngine.Point> seg=new ArrayList<>(len);for(int i=a;i<=b;i++)seg.add(ring.get(i%n));
-            fitSpan(l,seg,detail);
+            fitSpan(l,seg,detail,studio);
         }
         l.commands.add('Z');l.contours++;
     }
     static void fitSpan(VectorEngine.Layer target,ArrayList<VectorEngine.Point> points,int detail){
+        fitSpan(target,points,detail,false);
+    }
+    static void fitSpan(VectorEngine.Layer target,ArrayList<VectorEngine.Point> points,int detail,boolean studio){
         int n=points.size();boolean reverse=false;
         for(int i=0;i<n/2+1;i++){int c=cmp(points.get(i),points.get(n-1-i));if(c!=0){reverse=c>0;break;}}
         if(reverse)Collections.reverse(points);
         float[] x=new float[n],y=new float[n];double[] len=new double[n];boolean[] corners=new boolean[n];
-        int rad=detail>=2?3:4;
+        int rad=studio?(detail>=2?5:6):(detail>=2?3:4);
         for(int i=0;i<n;i++){
             VectorEngine.Point p=points.get(i);x[i]=p.x;y[i]=p.y;
             if(i==0||i==n-1){corners[i]=true;continue;}
@@ -52,7 +58,7 @@ final class SharedCurve {
             x[i]+=(sx-x[i])*k;y[i]+=(sy-y[i])*k;
         }
         for(int i=1;i<n;i++)len[i]=len[i-1]+Math.hypot(x[i]-x[i-1],y[i]-y[i-1]);
-        double tolerance=new double[]{1.15,.95,.75,.60}[detail];
+        double tolerance=(studio?new double[]{1.7,1.4,1.12,.95}:new double[]{1.15,.95,.75,.60})[detail];
         // On a one-pixel-wide stroke both shared edges can be within 0.5
         // pixels of the same chord. Detect coherent shallow bowing rather
         // than accepting a collapsed line for both sides.
