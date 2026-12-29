@@ -35,7 +35,9 @@ final class ProDocument {
         ProDocument d=new ProDocument(b.getWidth(),b.getHeight());d.source=b;d.heightMm=d.widthMm*b.getHeight()/b.getWidth();return d;
     }
     static BufferedImage readImage(File file)throws IOException{return readImage(file,false);}
-    static BufferedImage readImage(File file,boolean logoHD)throws IOException{
+    static BufferedImage readImage(File file,boolean logoHD)throws IOException{return readImageData(file,logoHD).image();}
+    record ImageImport(BufferedImage image,int originalWidth,int originalHeight){}
+    static ImageImport readImageData(File file,boolean logoHD)throws IOException{
         try(ImageInputStream stream=ImageIO.createImageInputStream(file)){
             if(stream==null)throw new IOException("File gambar tidak dapat dibuka.");
             Iterator<ImageReader> readers=ImageIO.getImageReaders(stream);
@@ -49,7 +51,7 @@ final class ProDocument {
                 BufferedImage b=reader.read(0,p);
                 if(b==null)throw new IOException("Gambar tidak dapat dibaca.");
                 int tw=Math.max(1,Math.round(w*k)),th=Math.max(1,Math.round(h*k));
-                return scale(b,tw,th);
+                return new ImageImport(scale(b,tw,th),w,h);
             }finally{reader.dispose();}
         }
     }

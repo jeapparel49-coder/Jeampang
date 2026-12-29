@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 2.7
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.7.1
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,11 +9,21 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
-- V2.7: Logo HD (High Resolution). Pilih mode ini SEBELUM Buka gambar,
-  lalu buka kembali file asli (PNG/JPG/BMP). Jumlah warna 0 = palet
+- V2.7.1: Buka gambar sekarang selalu memakai batas impor HD (8 MP /
+  8192 px sisi) tanpa bergantung pada pilihan mode tracing.
+  Jumlah warna, detail, dan batas kisi mode tracing lama tidak berubah,
+  tetapi hasil dari gambar besar dapat berbeda karena sumber impor
+  lebih terperinci. Penggunaan memori impor bisa lebih tinggi.
+  Panel kiri menampilkan ukuran file asli, sumber impor dan kisi hasil.
+  Proyek lama dan hasil Enhancer hanya memiliki sumber yang tersimpan;
+  buka file asli melalui Buka gambar untuk memperoleh detail lebih tinggi.
+  Mesin Logo HD sama dengan V2.7. Pilih Logo HD dan palet 0 (otomatis).
+  Bukan pembacaan penuh 123,6 MP; hasil tetap dibatasi 8 MP.
+- V2.7: Logo HD (High Resolution). Pilih mode ini untuk logo; sejak V2.7.1, urutan tidak penting.
+  Buka file asli (PNG/JPG/BMP). Jumlah warna 0 = palet
   otomatis, atau isi manual, misalnya 4 untuk logo empat warna.
   Detail Maksimum memakai hingga 8 MP / 8192 px sisi, dengan batas RAM.
-  Mode lama tetap memakai batas sebelumnya. Pada 21006 x 5883 px,
+  Mode lama tetap memakai batas kisi tracing sebelumnya. Pada 21006 x 5883 px,
   sumber diimpor 5345 x 1497 px (bukan semua 123,6 MP).
   Palet dilatih dari bidang buram/solid; kurva memakai ambang alpha 50%,
   interpolasi subpiksel, dan penghapusan komponen mikro termasuk lubang.
@@ -135,8 +145,8 @@ BATASAN VEKTOR
   ketik ulang dengan tool Tambah teks dan sesuaikan font/ukuran.
 - CMYK adalah masukan yang dikonversi ke RGB, bukan output CMYK terkalibrasi.
   Untuk cetak produksi, periksa warna/profil ICC dan proof di aplikasi/RIP Anda.
-- Impor gambar standar hingga 4096 px sisi terpanjang dan sekitar 4 MP;
-  mode Logo HD hingga 8192 px sisi dan sekitar 8 MP.
+- Buka gambar sampai 8192 px sisi dan sekitar 8 MP; mode tracing lama
+  tetap dibatasi hingga 4096 px / 3,2 MP. Mode Logo HD hingga 8 MP.
   Foto HD/Logo memiliki batas tracing sekitar 3,2 MP; mesin mengurangi
   resolusi bila kontur terlalu rumit. Standar mempertahankan batas 1,8 MP.
   Proyek HD baru mungkin tidak dapat dibuka kembali di V1.1.

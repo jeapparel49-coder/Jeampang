@@ -16,6 +16,8 @@ public final class ProApp extends JPanel {
     JFrame frame;
     ProDocument doc=new ProDocument(1000,700);
     File projectFile;
+    int originalFileWidth,originalFileHeight;
+    final JLabel sourceInfo=muted("Belum ada gambar");
     ProCanvas canvas;
     boolean busy=false,hasTap=false,updatingList=false;
     float tapX,tapY;
@@ -73,7 +75,7 @@ public final class ProApp extends JPanel {
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);p.setBorder(new EmptyBorder(9,14,9,12));
         JPanel branding=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));branding.setOpaque(false);
         JLabel mark=new JLabel("JE");mark.setOpaque(true);mark.setBackground(TEAL);mark.setForeground(Color.WHITE);mark.setHorizontalAlignment(SwingConstants.CENTER);mark.setPreferredSize(new Dimension(37,37));mark.setFont(new Font("SansSerif",Font.BOLD,19));branding.add(mark);
-        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 2.7"));branding.add(names);p.add(branding,BorderLayout.WEST);
+        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 2.7.1"));branding.add(names);p.add(branding,BorderLayout.WEST);
         JPanel actions=row();actions.setOpaque(false);
         actions.add(button("Baru",()->newDocument()));actions.add(primary("Enhancer",()->new EnhancerWindow(this).setVisible(true)));actions.add(primary("Buka gambar",()->openImage()));actions.add(button("Buka proyek",()->openProject()));actions.add(button("Simpan",()->save(false)));actions.add(primary("Ekspor",()->export()));p.add(actions,BorderLayout.EAST);
         return p;
@@ -91,7 +93,7 @@ public final class ProApp extends JPanel {
         enhance.setEnabled(false);
         mono.addActionListener(e->enhance.setEnabled(!busy&&!mono.isSelected()&&profile.getSelectedIndex()==2));
         traceButton=primary("Ubah menjadi vektor",()->trace());block(p,traceButton);
-        traceInfo.setForeground(MUTED);traceInfo.setFont(new Font("SansSerif",Font.PLAIN,11));block(p,traceInfo);
+        traceInfo.setForeground(MUTED);traceInfo.setFont(new Font("SansSerif",Font.PLAIN,11));block(p,traceInfo);sourceInfo.setPreferredSize(new Dimension(205,48));block(p,sourceInfo);
         colorTraceButton=button("Trace satu warna (area)",()->startColorTrace());block(p,colorTraceButton);
         section(p,"Grafik & teks");
         block(p,button("Tambah kotak / elips / garis",()->shapeDialog()));
@@ -114,7 +116,7 @@ public final class ProApp extends JPanel {
         if(i==10)mono.setSelected(false);mono.setEnabled(!busy&&i!=10);
         detail.setSelectedIndex(i==2||i==3||i==4||i>=5?3:i==1?2:1);
         enhance.setEnabled(!busy&&i==2&&!mono.isSelected());
-        status(i==10?"Logo HD: pilih mode ini sebelum buka kembali gambar asli; 0 = otomatis, hingga 8 MP. Khusus logo warna solid.":i==9?"Contour Flow: bersihkan warna transisi pada tepi; gunakan Smooth Curve untuk detail warna halus.":i==8?"Smooth Curve: kurangi bercak dan perhalus kurva ilustrasi; gunakan Studio untuk detail warna lebih tinggi.":i==7?"Studio Precision: palet abu-abu gelap terpisah, kurva lebih halus; buka sumber asli.":i==6?"Smart Restoration: gambar kecil, rekonstruksi batas warna dan tinta; detail asli bisa berubah.":i==5?"Ultra Precision: bersihkan warna transisi, kurva bersama; warna halus dapat berubah.":i==4?"Ilustrasi / kartun HD: batas subpiksel dan warna halus untuk gambar bergaris.":i==3?"Kurva presisi: tepi logo/teks lebih bersih; warna gradasi bisa berubah.":i==2?"Foto HD: lebih banyak warna dan detail; bisa lebih lama.":i==1?"Logo / teks: pertahankan sudut dan detail kecil.":"Standar: cepat dan ringan.");
+        status(i==10?"Logo HD: buka gambar asli kapan saja; 0 = otomatis, hingga 8 MP. Khusus logo warna solid.":i==9?"Contour Flow: bersihkan warna transisi pada tepi; gunakan Smooth Curve untuk detail warna halus.":i==8?"Smooth Curve: kurangi bercak dan perhalus kurva ilustrasi; gunakan Studio untuk detail warna lebih tinggi.":i==7?"Studio Precision: palet abu-abu gelap terpisah, kurva lebih halus; buka sumber asli.":i==6?"Smart Restoration: gambar kecil, rekonstruksi batas warna dan tinta; detail asli bisa berubah.":i==5?"Ultra Precision: bersihkan warna transisi, kurva bersama; warna halus dapat berubah.":i==4?"Ilustrasi / kartun HD: batas subpiksel dan warna halus untuk gambar bergaris.":i==3?"Kurva presisi: tepi logo/teks lebih bersih; warna gradasi bisa berubah.":i==2?"Foto HD: lebih banyak warna dan detail; bisa lebih lama.":i==1?"Logo / teks: pertahankan sudut dan detail kecil.":"Standar: cepat dan ringan.");
     }
     JPanel workspace(){
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);
@@ -203,8 +205,14 @@ public final class ProApp extends JPanel {
         if(selected>=doc.result.layers.size())selected=-1;layers.setSelectedIndex(selected);if(selected>=0)layers.ensureIndexIsVisible(selected);updatingList=false;
         mediaLabel.setText(ProExport.f(doc.widthMm)+" × "+ProExport.f(doc.heightMm)+" mm");original.setEnabled(doc.source!=null&&!busy);vector.setEnabled(!busy);
         traceInfo.setText(doc.result.layers.isEmpty()?"Belum dikonversi":doc.result==lastTraceResult?"Hasil utama: "+lastTraceName:"Hasil: objek vektor");
+        if(doc.source==null)sourceInfo.setText("Belum ada gambar");
+        else {
+            String nativeSize=originalFileWidth>0?"File: "+originalFileWidth+" × "+originalFileHeight+" px<br>":"Sumber dokumen<br>";
+            String grid=doc.result==lastTraceResult?"<br>Kisi: "+doc.result.width+" × "+doc.result.height+" px":"";
+            sourceInfo.setText("<html>"+nativeSize+"Impor: "+doc.source.getWidth()+" × "+doc.source.getHeight()+" px"+grid+"</html>");
+        }
         refreshInspector();updateZoom();
-        if(frame!=null)frame.setTitle("JE DESIGN VECTOR PRO 2.7 — "+(projectFile!=null?projectFile.getName():"Proyek baru")+(doc.dirty?" *":""));
+        if(frame!=null)frame.setTitle("JE DESIGN VECTOR PRO 2.7.1 — "+(projectFile!=null?projectFile.getName():"Proyek baru")+(doc.dirty?" *":""));
         if(geometryChanged)canvas.changed();else canvas.repaint();
     }
     void changed(String msg){hasTap=false;canvas.showOriginal=false;vector.setSelected(true);doc.dirty=true;status(msg);refreshAll(true);}
@@ -233,7 +241,9 @@ public final class ProApp extends JPanel {
         File file=f.getSelectedFile();if(!file.getName().toLowerCase(Locale.ROOT).endsWith("."+ext))file=new File(file.getPath()+"."+ext);
         if(file.exists()&&JOptionPane.showConfirmDialog(this,"Ganti file yang sudah ada?\n"+file.getName(),"Konfirmasi",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return null;return file;
     }
-    void installDocument(ProDocument d,File f,String message){
+    void installDocument(ProDocument d,File f,String message){installDocument(d,f,message,0,0);}
+    void installDocument(ProDocument d,File f,String message,int nativeW,int nativeH){
+        originalFileWidth=nativeW;originalFileHeight=nativeH;
         doc=d;lastTraceResult=null;lastTraceName=null;projectFile=f;selected=-1;hasTap=false;canvas.preview=null;canvas.setTool(ProCanvas.Tool.SELECT);canvas.showOriginal=d.source!=null&&d.result.layers.isEmpty();
         original.setSelected(canvas.showOriginal);vector.setSelected(!canvas.showOriginal);canvas.fit();status(message);refreshAll(true);
     }
@@ -241,8 +251,16 @@ public final class ProApp extends JPanel {
     void openImage(){
         if(!confirmDiscard())return;JFileChooser f=chooser("Gambar (PNG, JPG, BMP)","png","jpg","jpeg","bmp","gif");
         if(f.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION)return;File file=f.getSelectedFile();
-        boolean logoHD=profile.getSelectedIndex()==10;
-        async("Membaca gambar…",()->ProDocument.readImage(file,logoHD),b->installDocument(ProDocument.fromImage(b),null,"Gambar siap: "+b.getWidth()+" × "+b.getHeight()+" px. Pilih jumlah warna, lalu konversi."));
+        openImageFile(file);
+    }
+    // Every normal file import keeps the bounded HD source, independent of the
+    // selected tracing profile. Old modes still enforce their own grid caps.
+    void openImageFile(File file){
+        if(busy)return;
+        async("Membaca gambar (hingga 8 MP)…",()->ProDocument.readImageData(file,true),data->{
+            BufferedImage b=data.image();
+            installDocument(ProDocument.fromImage(b),null,"File "+data.originalWidth()+" × "+data.originalHeight()+" px; impor "+b.getWidth()+" × "+b.getHeight()+" px. Pilih mode, lalu konversi.",data.originalWidth(),data.originalHeight());
+        });
     }
     void openProject(){
         if(!confirmDiscard())return;JFileChooser f=chooser("Proyek JE Vector PRO","jevp");if(f.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION)return;File file=f.getSelectedFile();
