@@ -137,6 +137,9 @@ final class UltraTrace {
         return traceLabels(pixels,ids,pal,w,h,detail,seam,studio,false);
     }
     static VectorEngine.Result traceLabels(int[] pixels,int[] ids,int[] pal,int w,int h,int detail,float seam,boolean studio,boolean smooth){
+        return traceLabels(pixels,ids,pal,w,h,detail,seam,studio,smooth,false);
+    }
+    static VectorEngine.Result traceLabels(int[] pixels,int[] ids,int[] pal,int w,int h,int detail,float seam,boolean studio,boolean smooth,boolean alphaAware){
         VectorEngine.Result out=new VectorEngine.Result(w,h);
         int gw=w+2,gh=h+2,cw=w+1,ch=h+1;
         int[] grid=new int[gw*gh];Arrays.fill(grid,-1);
@@ -161,7 +164,7 @@ final class UltraTrace {
                         int exit=ColorTrace.pair(f,e,center(grid,rgb,k,gw,pal,c,f));
                         if(exit<0||s>3||(seen[ci]&(1<<(4*s+e)))!=0)throw new IllegalStateException("Kontur ilustrasi tidak tertutup.");
                         seen[ci]|=(1<<(4*s+e))|(1<<(4*s+exit));
-                        ring.add(point(grid,rgb,gw,xx,yy,e,pal,w,h));
+                        ring.add(point(grid,rgb,gw,xx,yy,e,pal,w,h,alphaAware));
                         if(junction(grid,k,gw)){
                             joins.add(ring.size());ring.add(new VectorEngine.Point(Math.max(0,Math.min(w,xx)),Math.max(0,Math.min(h,yy))));
                         }
@@ -202,13 +205,18 @@ final class UltraTrace {
         return a<b||(a==b&&c<other);
     }
     // Both adjoining color regions use exactly the same edge intersection.
-    static VectorEngine.Point point(int[] grid,int[] rgb,int gw,int x,int y,int edge,int[] pal,int w,int h){
+    static VectorEngine.Point point(int[] grid,int[] rgb,int gw,int x,int y,int edge,int[] pal,int w,int h){return point(grid,rgb,gw,x,y,edge,pal,w,h,false);}
+    static VectorEngine.Point point(int[] grid,int[] rgb,int gw,int x,int y,int edge,int[] pal,int w,int h,boolean alphaAware){
         int at=y*gw+x,ai=at+offset(edge,gw),bi=at+offset((edge+1)&3,gw),a=grid[ai],b=grid[bi];
         double t=.5;
+        if(alphaAware&&((a<0)!=(b<0))){
+            int aa=rgb[ai]>>>24,bb=rgb[bi]>>>24;
+            if((aa>=128)!=(bb>=128))t=Math.max(.05,Math.min(.95,(128-aa)/(double)(bb-aa)));
+        }
         if(a>=0&&b>=0&&a!=b){
             int s0=VectorEngine.dist(rgb[ai],pal[b])-VectorEngine.dist(rgb[ai],pal[a]);
             int s1=VectorEngine.dist(rgb[bi],pal[a])-VectorEngine.dist(rgb[bi],pal[b]);
-            if(s0>0&&s1>0)t=Math.max(.20,Math.min(.80,s0/(double)(s0+s1)));
+            if(s0>0&&s1>0)t=Math.max(alphaAware?.05:.20,Math.min(alphaAware?.95:.80,s0/(double)(s0+s1)));
         }
         double xx=x-.5,yy=y-.5;
         switch(edge){case 0:xx+=t;break;case 1:xx+=1;yy+=t;break;case 2:xx+=1-t;yy+=1;break;case 3:yy+=1-t;break;}

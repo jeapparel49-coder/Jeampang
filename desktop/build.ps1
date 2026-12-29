@@ -43,11 +43,13 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw 'Smooth curve tests failed.' }
     & java '-Djava.awt.headless=true' -cp "$classes;$testClasses" com.jedesign.vector.FlowTraceTest (Join-Path $build 'flow-results')
     if ($LASTEXITCODE -ne 0) { throw 'Contour flow tests failed.' }
+    & java '-Djava.awt.headless=true' -cp "$classes;$testClasses" com.jedesign.vector.HighResTraceTest (Join-Path $build 'logo-hd-results')
+    if ($LASTEXITCODE -ne 0) { throw 'Logo HD tests failed.' }
 }
 $jar = Join-Path $input 'JE-Design-Vector-Pro.jar'
 & jar --create --file $jar --main-class com.jedesign.vector.ProApp -C $classes .
 if ($LASTEXITCODE -ne 0) { throw 'JAR creation failed.' }
-& jpackage --type app-image --dest $dist --input $input --name JE-Design-Vector-Pro --main-jar JE-Design-Vector-Pro.jar --main-class com.jedesign.vector.ProApp --app-version 2.6.0 --vendor 'JE DESIGN' --java-options '-Xmx1536m' --add-modules java.desktop
+& jpackage --type app-image --dest $dist --input $input --name JE-Design-Vector-Pro --main-jar JE-Design-Vector-Pro.jar --main-class com.jedesign.vector.ProApp --app-version 2.7.0 --vendor 'JE DESIGN' --java-options '-Xmx1536m' --add-modules java.desktop
 if ($LASTEXITCODE -ne 0) { throw 'Windows app-image build failed.' }
 $app = Join-Path $dist 'JE-Design-Vector-Pro'
 $exe = Join-Path $app 'JE-Design-Vector-Pro.exe'

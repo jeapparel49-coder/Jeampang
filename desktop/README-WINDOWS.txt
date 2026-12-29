@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 2.6
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.7
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,6 +9,24 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
+- V2.7: Logo HD (High Resolution). Pilih mode ini SEBELUM Buka gambar,
+  lalu buka kembali file asli (PNG/JPG/BMP). Jumlah warna 0 = palet
+  otomatis, atau isi manual, misalnya 4 untuk logo empat warna.
+  Detail Maksimum memakai hingga 8 MP / 8192 px sisi, dengan batas RAM.
+  Mode lama tetap memakai batas sebelumnya. Pada 21006 x 5883 px,
+  sumber diimpor 5345 x 1497 px (bukan semua 123,6 MP).
+  Palet dilatih dari bidang buram/solid; kurva memakai ambang alpha 50%,
+  interpolasi subpiksel, dan penghapusan komponen mikro termasuk lubang.
+  Mode ini khusus logo/teks warna solid, bukan foto, gradasi, atau
+  gambar bertekstur. Detail mini, transparansi parsial, dan warna
+  langka dapat berubah/hilang; gunakan mode lama atau palet manual.
+  Jika warna hilang, naikkan jumlah warna secara manual; pilih mode
+  lama untuk detail kecil. Gunakan Asli/Vektor dan periksa hasil cetak.
+  Proyek dengan sumber >4 MP memerlukan V2.7 untuk dibuka kembali.
+  Uji logo ARTPRINT: V2.6 32 warna -> 5970 kontur, 212528 byte PDF;
+  V2.6 4 warna -> 1983 kontur, 85124 byte; V2.7 auto -> 37 kontur,
+  14794 byte PDF vektor. Tidak menjamin hasil semua logo sama.
+  Tidak ada gambar uji pengguna di paket. Android V4 tidak diubah.
 - V2.6: Contour Flow (logo/kartun), mode awal (32 warna / Maksimum).
   Hilangkan pita warna transisi sempit pada batas dua warna yang kontras.
   Cocok untuk logo dan kartun; detail abu-abu kecil / gradasi bisa berubah.
@@ -117,7 +135,8 @@ BATASAN VEKTOR
   ketik ulang dengan tool Tambah teks dan sesuaikan font/ukuran.
 - CMYK adalah masukan yang dikonversi ke RGB, bukan output CMYK terkalibrasi.
   Untuk cetak produksi, periksa warna/profil ICC dan proof di aplikasi/RIP Anda.
-- Impor gambar hingga 4096 px sisi terpanjang dan sekitar 4 MP.
+- Impor gambar standar hingga 4096 px sisi terpanjang dan sekitar 4 MP;
+  mode Logo HD hingga 8192 px sisi dan sekitar 8 MP.
   Foto HD/Logo memiliki batas tracing sekitar 3,2 MP; mesin mengurangi
   resolusi bila kontur terlalu rumit. Standar mempertahankan batas 1,8 MP.
   Proyek HD baru mungkin tidak dapat dibuka kembali di V1.1.

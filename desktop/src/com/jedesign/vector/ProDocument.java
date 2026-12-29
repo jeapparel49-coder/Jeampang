@@ -14,7 +14,7 @@ import javax.imageio.stream.ImageInputStream;
 /** The desktop model uses the same compact paths as Android. Style edits share geometry. */
 final class ProDocument {
     static final int MAX_SIDE=4096, MAX_PIXELS=4000000, MAX_COMMANDS=2000000;
-    static final int CLASSIC_PIXELS=1800000, HD_PIXELS=3200000;
+    static final int CLASSIC_PIXELS=1800000, HD_PIXELS=3200000, LOGO_HD_PIXELS=8000000, LOGO_HD_SIDE=8192;
     static final class TextSpec {
         final String text,font;final int style;final float size;
         TextSpec(String text,String font,int style,float size){this.text=text;this.font=font;this.style=style;this.size=size;}
@@ -34,7 +34,8 @@ final class ProDocument {
     static ProDocument fromImage(BufferedImage b){
         ProDocument d=new ProDocument(b.getWidth(),b.getHeight());d.source=b;d.heightMm=d.widthMm*b.getHeight()/b.getWidth();return d;
     }
-    static BufferedImage readImage(File file)throws IOException{
+    static BufferedImage readImage(File file)throws IOException{return readImage(file,false);}
+    static BufferedImage readImage(File file,boolean logoHD)throws IOException{
         try(ImageInputStream stream=ImageIO.createImageInputStream(file)){
             if(stream==null)throw new IOException("File gambar tidak dapat dibuka.");
             Iterator<ImageReader> readers=ImageIO.getImageReaders(stream);
@@ -42,8 +43,8 @@ final class ProDocument {
             ImageReader reader=readers.next();
             try{reader.setInput(stream,true,true);int w=reader.getWidth(0),h=reader.getHeight(0);
                 if(w<1||h<1||w>100000||h>100000)throw new IOException("Ukuran gambar tidak valid.");
-                float k=(float)Math.min(1,Math.min(MAX_SIDE/(double)Math.max(w,h),Math.sqrt(MAX_PIXELS/(double)((long)w*h))));
-                int sub=Math.max(1,Math.max((int)Math.floor(1/k),(int)Math.ceil(Math.sqrt((long)w*h/8000000.0))));
+                float k=(float)Math.min(1,Math.min((logoHD?LOGO_HD_SIDE:MAX_SIDE)/(double)Math.max(w,h),Math.sqrt((logoHD?LOGO_HD_PIXELS:MAX_PIXELS)/(double)((long)w*h))));
+                int sub=Math.max(1,Math.max((int)Math.floor(1/k),(int)Math.ceil(Math.sqrt((long)w*h/(logoHD?16000000.0:8000000.0)))));
                 ImageReadParam p=reader.getDefaultReadParam();p.setSourceSubsampling(sub,sub,0,0);
                 BufferedImage b=reader.read(0,p);
                 if(b==null)throw new IOException("Gambar tidak dapat dibaca.");
@@ -62,8 +63,8 @@ final class ProDocument {
         return trace(input,colors,detail,mono,VectorEngine.Profile.CLASSIC,false);
     }
     static VectorEngine.Result trace(BufferedImage input,int colors,int detail,boolean mono,VectorEngine.Profile profile,boolean sharpen){
-        int max=profile==VectorEngine.Profile.CLASSIC?new int[]{600,1100,1700,2400}[detail]:new int[]{800,1500,2400,4096}[detail];
-        int cap=profile==VectorEngine.Profile.CLASSIC?CLASSIC_PIXELS:HD_PIXELS;
+        int max=profile==VectorEngine.Profile.LOGO_HD?new int[]{1600,3000,5000,8192}[detail]:profile==VectorEngine.Profile.CLASSIC?new int[]{600,1100,1700,2400}[detail]:new int[]{800,1500,2400,4096}[detail];
+        int cap=profile==VectorEngine.Profile.LOGO_HD?LOGO_HD_PIXELS:profile==VectorEngine.Profile.CLASSIC?CLASSIC_PIXELS:HD_PIXELS;
         float k=(float)Math.min(1,Math.min(max/(double)Math.max(input.getWidth(),input.getHeight()),Math.sqrt(cap/(double)((long)input.getWidth()*input.getHeight()))));
         for(int attempt=0;attempt<4;attempt++){
             int w=Math.max(1,Math.round(input.getWidth()*k)),h=Math.max(1,Math.round(input.getHeight()*k));
@@ -198,7 +199,7 @@ final class ProDocument {
                 out.writeBoolean(d.source!=null);if(d.source!=null){
                     ByteArrayOutputStream b=new ByteArrayOutputStream();
                     if(!ImageIO.write(d.source,"png",b))throw new IOException("Gagal menyimpan sumber.");
-                    byte[] data=b.toByteArray();out.writeInt(data.length);out.write(data);
+                    byte[] data=b.toByteArray();if(data.length>40*1024*1024)throw new IOException("Gambar sumber terlalu besar untuk proyek.");out.writeInt(data.length);out.write(data);
                 }
                 out.writeInt(d.result.layers.size());
                 for(VectorEngine.Layer l:d.result.layers){
@@ -219,11 +220,11 @@ final class ProDocument {
             ProDocument d=new ProDocument(w,h);d.widthMm=in.readDouble();d.heightMm=in.readDouble();
             if(!Double.isFinite(d.widthMm)||!Double.isFinite(d.heightMm)||d.widthMm<1||d.widthMm>5000||d.heightMm<1||d.heightMm>5000)throw new IOException("Ukuran cetak tidak valid.");
             if(in.readBoolean()){
-                int n=in.readInt();if(n<1||n>24*1024*1024)throw new IOException("Gambar sumber terlalu besar.");
+                int n=in.readInt();if(n<1||n>40*1024*1024)throw new IOException("Gambar sumber terlalu besar.");
                 byte[] data=new byte[n];in.readFully(data);
                 try(ImageInputStream stream=ImageIO.createImageInputStream(new ByteArrayInputStream(data))){
                     Iterator<ImageReader> readers=ImageIO.getImageReaders(stream);if(!readers.hasNext())throw new IOException("Sumber proyek rusak.");
-                    ImageReader reader=readers.next();try{reader.setInput(stream,true,true);int sw=reader.getWidth(0),sh=reader.getHeight(0);if(sw<1||sh<1||sw>MAX_SIDE||sh>MAX_SIDE||(long)sw*sh>MAX_PIXELS+MAX_SIDE)throw new IOException("Sumber proyek terlalu besar.");d.source=reader.read(0);}finally{reader.dispose();}
+                    ImageReader reader=readers.next();try{reader.setInput(stream,true,true);int sw=reader.getWidth(0),sh=reader.getHeight(0);if(sw<1||sh<1||sw>LOGO_HD_SIDE||sh>LOGO_HD_SIDE||(long)sw*sh>LOGO_HD_PIXELS+LOGO_HD_SIDE)throw new IOException("Sumber proyek terlalu besar.");d.source=reader.read(0);}finally{reader.dispose();}
                 }
             }
             int count=in.readInt();if(count<0||count>4096)throw new IOException("Jumlah layer terlalu besar.");long commands=0;

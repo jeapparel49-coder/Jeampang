@@ -100,7 +100,7 @@ final class VectorEngine {
     static int r(int c){return (c>>>16)&255;} static int g(int c){return(c>>>8)&255;} static int b(int c){return c&255;}
     static int dist(int a,int c){int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);return x*x+y*y+z*z;}
     static int nearest(int c,int[] p){int k=0,best=Integer.MAX_VALUE;for(int i=0;i<p.length;i++){int d=dist(c,p[i]);if(d<best){k=i;best=d;}}return k;}
-    enum Profile { CLASSIC, LOGO, PHOTO, PRECISION, ILLUSTRATION, ULTRA, RESTORE, STUDIO, SMOOTH, FLOW }
+    enum Profile { CLASSIC, LOGO, PHOTO, PRECISION, ILLUSTRATION, ULTRA, RESTORE, STUDIO, SMOOTH, FLOW, LOGO_HD }
     private static int metric(int a,int c,Profile profile){
         if(profile!=Profile.PHOTO)return dist(a,c);
         int x=r(a)-r(c),y=g(a)-g(c),z=b(a)-b(c);
@@ -193,6 +193,7 @@ final class VectorEngine {
     }
     static Result trace(int[] pix,int w,int h,int colors,int detail,boolean mono,Profile profile){
         if(w<1||h<1||pix.length!=w*h)throw new IllegalArgumentException("Ukuran gambar tidak valid");
+        if(profile==Profile.LOGO_HD&&!mono)return HighResTrace.trace(pix,w,h,colors,detail);
         if(profile==Profile.FLOW&&!mono)return StudioTrace.trace(pix,w,h,colors,detail,true,true);
         if(profile==Profile.SMOOTH&&!mono)return StudioTrace.trace(pix,w,h,colors,detail,true);
         if(profile==Profile.STUDIO&&!mono)return StudioTrace.trace(pix,w,h,colors,detail);

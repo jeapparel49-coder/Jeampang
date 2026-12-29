@@ -25,9 +25,10 @@ public final class ProApp extends JPanel {
     VectorEngine.Result lastTraceResult;
     String lastTraceName;
     final JProgressBar progress=new JProgressBar();
+    final JLabel paletteHint=muted("0 = otomatis (Logo HD)");
     final JSpinner count=new JSpinner(new SpinnerNumberModel(32,2,256,1));
     final JComboBox<String> detail=new JComboBox<>(new String[]{"Ringan","Seimbang","Tinggi","Maksimum"});
-    final JComboBox<String> profile=new JComboBox<>(new String[]{"Standar (ringan)","Logo / teks tajam","Foto HD","Kurva presisi","Ilustrasi / kartun HD","Ultra Precision (logo/kartun)","Smart Restoration (low-res)","Studio Precision (low-res)","Smooth Curve (low-res)","Contour Flow (logo/kartun)"});
+    final JComboBox<String> profile=new JComboBox<>(new String[]{"Standar (ringan)","Logo / teks tajam","Foto HD","Kurva presisi","Ilustrasi / kartun HD","Ultra Precision (logo/kartun)","Smart Restoration (low-res)","Studio Precision (low-res)","Smooth Curve (low-res)","Contour Flow (logo/kartun)","Logo HD (High Resolution)"});
     final JCheckBox mono=new JCheckBox("Hitam putih"),sharp=new JCheckBox("Vektor tajam otomatis",true),enhance=new JCheckBox("Pertegas tepi foto",true);
     final JToggleButton select=new JToggleButton("Pilih / geser"),pan=new JToggleButton("Pan"),nodes=new JToggleButton("Node"),polygon=new JToggleButton("Kurva manual"),rect=new JToggleButton("Kotak"),ellipse=new JToggleButton("Elips"),line=new JToggleButton("Garis");
     final JToggleButton original=new JToggleButton("Asli"),vector=new JToggleButton("Vektor",true);
@@ -72,7 +73,7 @@ public final class ProApp extends JPanel {
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);p.setBorder(new EmptyBorder(9,14,9,12));
         JPanel branding=new JPanel(new FlowLayout(FlowLayout.LEFT,8,0));branding.setOpaque(false);
         JLabel mark=new JLabel("JE");mark.setOpaque(true);mark.setBackground(TEAL);mark.setForeground(Color.WHITE);mark.setHorizontalAlignment(SwingConstants.CENTER);mark.setPreferredSize(new Dimension(37,37));mark.setFont(new Font("SansSerif",Font.BOLD,19));branding.add(mark);
-        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 2.6"));branding.add(names);p.add(branding,BorderLayout.WEST);
+        JPanel names=vertical();names.setOpaque(false);JLabel title=label("DESIGN VECTOR PRO");title.setFont(new Font("SansSerif",Font.BOLD,17));names.add(title);names.add(muted("Desktop · Windows Edition 2.7"));branding.add(names);p.add(branding,BorderLayout.WEST);
         JPanel actions=row();actions.setOpaque(false);
         actions.add(button("Baru",()->newDocument()));actions.add(primary("Enhancer",()->new EnhancerWindow(this).setVisible(true)));actions.add(primary("Buka gambar",()->openImage()));actions.add(button("Buka proyek",()->openProject()));actions.add(button("Simpan",()->save(false)));actions.add(primary("Ekspor",()->export()));p.add(actions,BorderLayout.EAST);
         return p;
@@ -83,7 +84,7 @@ public final class ProApp extends JPanel {
         JLabel title=label("KONVERSI GAMBAR");title.setFont(title.getFont().deriveFont(Font.BOLD,15f));p.add(title);
         section(p,"Mode tracing");block(p,profile);
         profile.addActionListener(e->applyTraceProfile());
-        section(p,"Palet warna");block(p,count);
+        section(p,"Palet warna");block(p,count);block(p,paletteHint);paletteHint.setVisible(false);
         JPanel presets=new JPanel(new GridLayout(1,4,3,0));presets.setBackground(PANEL);
         for(int n:new int[]{64,128,256,512}){JButton b=button(""+n,()->{if(n==512&&profile.getSelectedIndex()!=2)profile.setSelectedIndex(2);count.setValue(n);});b.setMargin(new Insets(3,3,3,3));presets.add(b);}block(p,presets);
         section(p,"Detail tracing");block(p,detail);block(p,mono);block(p,enhance);
@@ -108,10 +109,12 @@ public final class ProApp extends JPanel {
     void applyTraceProfile(){
         int i=profile.getSelectedIndex();
         SpinnerNumberModel m=(SpinnerNumberModel)count.getModel();
-        m.setMaximum(i==2?512:256);count.setValue(i==2?256:i>=5?32:64);
+        m.setMinimum(i==10?0:2);m.setMaximum(i==2?512:256);count.setValue(i==10?0:i==2?256:i>=5?32:64);
+        paletteHint.setVisible(i==10);
+        if(i==10)mono.setSelected(false);mono.setEnabled(!busy&&i!=10);
         detail.setSelectedIndex(i==2||i==3||i==4||i>=5?3:i==1?2:1);
         enhance.setEnabled(!busy&&i==2&&!mono.isSelected());
-        status(i==9?"Contour Flow: bersihkan warna transisi pada tepi; gunakan Smooth Curve untuk detail warna halus.":i==8?"Smooth Curve: kurangi bercak dan perhalus kurva ilustrasi; gunakan Studio untuk detail warna lebih tinggi.":i==7?"Studio Precision: palet abu-abu gelap terpisah, kurva lebih halus; buka sumber asli.":i==6?"Smart Restoration: gambar kecil, rekonstruksi batas warna dan tinta; detail asli bisa berubah.":i==5?"Ultra Precision: bersihkan warna transisi, kurva bersama; warna halus dapat berubah.":i==4?"Ilustrasi / kartun HD: batas subpiksel dan warna halus untuk gambar bergaris.":i==3?"Kurva presisi: tepi logo/teks lebih bersih; warna gradasi bisa berubah.":i==2?"Foto HD: lebih banyak warna dan detail; bisa lebih lama.":i==1?"Logo / teks: pertahankan sudut dan detail kecil.":"Standar: cepat dan ringan.");
+        status(i==10?"Logo HD: pilih mode ini sebelum buka kembali gambar asli; 0 = otomatis, hingga 8 MP. Khusus logo warna solid.":i==9?"Contour Flow: bersihkan warna transisi pada tepi; gunakan Smooth Curve untuk detail warna halus.":i==8?"Smooth Curve: kurangi bercak dan perhalus kurva ilustrasi; gunakan Studio untuk detail warna lebih tinggi.":i==7?"Studio Precision: palet abu-abu gelap terpisah, kurva lebih halus; buka sumber asli.":i==6?"Smart Restoration: gambar kecil, rekonstruksi batas warna dan tinta; detail asli bisa berubah.":i==5?"Ultra Precision: bersihkan warna transisi, kurva bersama; warna halus dapat berubah.":i==4?"Ilustrasi / kartun HD: batas subpiksel dan warna halus untuk gambar bergaris.":i==3?"Kurva presisi: tepi logo/teks lebih bersih; warna gradasi bisa berubah.":i==2?"Foto HD: lebih banyak warna dan detail; bisa lebih lama.":i==1?"Logo / teks: pertahankan sudut dan detail kecil.":"Standar: cepat dan ringan.");
     }
     JPanel workspace(){
         JPanel p=new JPanel(new BorderLayout());p.setBackground(BG);
@@ -201,7 +204,7 @@ public final class ProApp extends JPanel {
         mediaLabel.setText(ProExport.f(doc.widthMm)+" × "+ProExport.f(doc.heightMm)+" mm");original.setEnabled(doc.source!=null&&!busy);vector.setEnabled(!busy);
         traceInfo.setText(doc.result.layers.isEmpty()?"Belum dikonversi":doc.result==lastTraceResult?"Hasil utama: "+lastTraceName:"Hasil: objek vektor");
         refreshInspector();updateZoom();
-        if(frame!=null)frame.setTitle("JE DESIGN VECTOR PRO 2.6 — "+(projectFile!=null?projectFile.getName():"Proyek baru")+(doc.dirty?" *":""));
+        if(frame!=null)frame.setTitle("JE DESIGN VECTOR PRO 2.7 — "+(projectFile!=null?projectFile.getName():"Proyek baru")+(doc.dirty?" *":""));
         if(geometryChanged)canvas.changed();else canvas.repaint();
     }
     void changed(String msg){hasTap=false;canvas.showOriginal=false;vector.setSelected(true);doc.dirty=true;status(msg);refreshAll(true);}
@@ -210,7 +213,7 @@ public final class ProApp extends JPanel {
     void history(boolean forward){if(busy||(forward?doc.redo.isEmpty():doc.undo.isEmpty()))return;doc.restore(forward);selected=-1;hasTap=false;canvas.setTool(ProCanvas.Tool.SELECT);changed(forward?"Redo.":"Undo.");}
     void setBusy(boolean b){
         busy=b;for(AbstractButton x:workButtons)x.setEnabled(!b);
-        count.setEnabled(!b);detail.setEnabled(!b);profile.setEnabled(!b);mono.setEnabled(!b);enhance.setEnabled(!b&&profile.getSelectedIndex()==2&&!mono.isSelected());layers.setEnabled(!b);original.setEnabled(!b&&doc.source!=null);vector.setEnabled(!b);
+        count.setEnabled(!b);detail.setEnabled(!b);profile.setEnabled(!b);mono.setEnabled(!b&&profile.getSelectedIndex()!=10);enhance.setEnabled(!b&&profile.getSelectedIndex()==2&&!mono.isSelected());layers.setEnabled(!b);original.setEnabled(!b&&doc.source!=null);vector.setEnabled(!b);
         for(JToggleButton x:new JToggleButton[]{select,pan,nodes,polygon,rect,ellipse,line})x.setEnabled(!b);
         progress.setVisible(b);progress.setIndeterminate(b);refreshInspector();
     }
@@ -238,7 +241,8 @@ public final class ProApp extends JPanel {
     void openImage(){
         if(!confirmDiscard())return;JFileChooser f=chooser("Gambar (PNG, JPG, BMP)","png","jpg","jpeg","bmp","gif");
         if(f.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION)return;File file=f.getSelectedFile();
-        async("Membaca gambar…",()->ProDocument.readImage(file),b->installDocument(ProDocument.fromImage(b),null,"Gambar siap: "+b.getWidth()+" × "+b.getHeight()+" px. Pilih jumlah warna, lalu konversi."));
+        boolean logoHD=profile.getSelectedIndex()==10;
+        async("Membaca gambar…",()->ProDocument.readImage(file,logoHD),b->installDocument(ProDocument.fromImage(b),null,"Gambar siap: "+b.getWidth()+" × "+b.getHeight()+" px. Pilih jumlah warna, lalu konversi."));
     }
     void openProject(){
         if(!confirmDiscard())return;JFileChooser f=chooser("Proyek JE Vector PRO","jevp");if(f.showOpenDialog(this)!=JFileChooser.APPROVE_OPTION)return;File file=f.getSelectedFile();
@@ -256,7 +260,7 @@ public final class ProApp extends JPanel {
         final VectorEngine.Profile mode=VectorEngine.Profile.values()[profile.getSelectedIndex()];
         final String modeName=String.valueOf(profile.getSelectedItem());
         final int n=Math.min((Integer)count.getValue(),mode==VectorEngine.Profile.PHOTO?512:256),d=detail.getSelectedIndex();boolean bw=mono.isSelected(),edge=enhance.isSelected();BufferedImage source=doc.source;
-        async("Menelusuri kontur "+profile.getSelectedItem()+"…",()->ProDocument.trace(source,n,d,bw,mode,edge),r->{doc.setTrace(r);lastTraceResult=r;lastTraceName=modeName;selected=-1;canvas.setTool(ProCanvas.Tool.SELECT);canvas.fit();changed("Konversi "+modeName+" selesai · "+r.layers.size()+" warna · "+r.contourCount()+" kontur · "+r.width+" × "+r.height+" px"+((mode==VectorEngine.Profile.RESTORE||mode==VectorEngine.Profile.STUDIO||mode==VectorEngine.Profile.SMOOTH||mode==VectorEngine.Profile.FLOW)&&!bw?" (kisi tracing; sumber "+source.getWidth()+" × "+source.getHeight()+")":r.width<source.getWidth()||r.height<source.getHeight()?" (resolusi tracing disesuaikan)":""));});
+        async("Menelusuri kontur "+profile.getSelectedItem()+"…",()->ProDocument.trace(source,n,d,bw,mode,edge),r->{doc.setTrace(r);lastTraceResult=r;lastTraceName=modeName;selected=-1;canvas.setTool(ProCanvas.Tool.SELECT);canvas.fit();changed("Konversi "+modeName+" selesai · "+r.layers.size()+" warna · "+r.contourCount()+" kontur · "+r.width+" × "+r.height+" px"+((mode==VectorEngine.Profile.RESTORE||mode==VectorEngine.Profile.STUDIO||mode==VectorEngine.Profile.SMOOTH||mode==VectorEngine.Profile.FLOW||mode==VectorEngine.Profile.LOGO_HD)&&!bw?" (kisi tracing; sumber "+source.getWidth()+" × "+source.getHeight()+")":r.width<source.getWidth()||r.height<source.getHeight()?" (resolusi tracing disesuaikan)":""));});
     }
     void startColorTrace(){
         if(doc.source==null||busy)return;

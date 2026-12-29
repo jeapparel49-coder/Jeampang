@@ -22,7 +22,7 @@ final class ColorTrace {
     }
     static boolean selected(int pixel,int color,int tolerance){return score(pixel,color,tolerance)>=0;}
     static VectorEngine.Layer trace(BufferedImage source,Rectangle crop,int color,int tolerance,boolean reduceSpecks,int dw,int dh){
-        if(crop.width<2||crop.height<2||crop.x<0||crop.y<0||crop.x+crop.width>source.getWidth()||crop.y+crop.height>source.getHeight()||(long)crop.width*crop.height>ProDocument.MAX_PIXELS+8192)
+        if(crop.width<2||crop.height<2||crop.x<0||crop.y<0||crop.x+crop.width>source.getWidth()||crop.y+crop.height>source.getHeight()||(long)crop.width*crop.height>ProDocument.LOGO_HD_PIXELS+8192)
             throw new IllegalArgumentException("Area tracing tidak valid.");
         if(tolerance<1||tolerance>255||dw<1||dh<1)throw new IllegalArgumentException("Pengaturan tracing tidak valid.");
         int w=crop.width,h=crop.height,gw=w+2,gh=h+2,cw=w+1,ch=h+1;
