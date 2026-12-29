@@ -49,7 +49,7 @@ public final class UltraTraceTest {
         File dir=new File(args.length>0?args[0]:"ultra-test");dir.mkdirs();
         ProDocument d=ProDocument.fromImage(im);d.setTrace(r);ProDocument.saveProject(d,new File(dir,"ultra.jevp"));var re=ProDocument.openProject(new File(dir,"ultra.jevp"));
         require(count(re.result)==count(r),"Project roundtrip");ProExport.svg(re,new File(dir,"ultra.svg"));ProExport.pdf(re,new File(dir,"ultra.pdf"));
-        SwingUtilities.invokeAndWait(()->{ProApp app=new ProApp();require(app.profile.getSelectedIndex()==8&&app.detail.getSelectedIndex()==3&&((Number)app.count.getValue()).intValue()==32,"Default");app.profile.setSelectedIndex(4);require(((Number)app.count.getValue()).intValue()==64,"V2.1 intact");});
+        SwingUtilities.invokeAndWait(()->{ProApp app=new ProApp();require(app.profile.getSelectedIndex()==9&&app.detail.getSelectedIndex()==3&&((Number)app.count.getValue()).intValue()==32,"Default");app.profile.setSelectedIndex(4);require(((Number)app.count.getValue()).intValue()==64,"V2.1 intact");});
         System.out.println("PASS: Ultra Precision, curves, noise reduction, holes, line, transparency, SVG/PDF and project.");
     }
     static int clamp(int x){return Math.max(0,Math.min(255,x));}

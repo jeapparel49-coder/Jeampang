@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 2.5
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.6
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,7 +9,15 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
-- V2.5: Smooth Curve (low-res), mode awal (32 warna / Maksimum).
+- V2.6: Contour Flow (logo/kartun), mode awal (32 warna / Maksimum).
+  Hilangkan pita warna transisi sempit pada batas dua warna yang kontras.
+  Cocok untuk logo dan kartun; detail abu-abu kecil / gradasi bisa berubah.
+  Mode V2.5 Smooth Curve tetap tersedia untuk perbandingan.
+  Gunakan sumber asli tanpa Enhancer. Gambar besar dapat kembali ke Ultra.
+  Uji ilustrasi sumber 459 x 612 px: 5176 menjadi 1960 kontur, 43723
+  menjadi 18295 perintah path; PDF tetap vektor. Kesalahan RGB terhadap
+  sumber sedikit meningkat (RMSE 11,53 menjadi 11,80), karena transisi
+  warna disederhanakan. Tidak menjamin semua gambar lebih baik.
   Pakai gambar asli; tidak perlu diperbesar atau Enhancer terlebih dahulu.
   Filter warna dekat dan penggabungan komponen kecil mengurangi bercak.
   Kurva kuadratik bersama memiliki toleransi lebih longgar, menjaga titik
@@ -18,7 +26,7 @@ CARA PAKAI
   berubah. Untuk kesetiaan warna, pilih kembali Studio Precision V2.4.
   Kisi maksimum sama dengan V2.4; pada gambar besar kembali ke Ultra.
   Tidak ada upload/AI selama tracing. Periksa hasil zoom dan cetak.
-- V2.4: Studio Precision (low-res), mode awal baru: 32 warna / Maksimum.
+- V2.4: Studio Precision (low-res), mode lama: 32 warna / Maksimum.
   Buka gambar asli; tidak perlu diperbesar sebelumnya. Palet menyisihkan
   slot untuk tinta hitam dan abu-abu gelap agar tidak bergeser ke warna
   gelap lain. Batas bersama memakai toleransi kurva lebih halus.

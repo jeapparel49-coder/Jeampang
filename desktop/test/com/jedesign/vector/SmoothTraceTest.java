@@ -75,7 +75,7 @@ public final class SmoothTraceTest {
         File f=new File(dir,"smooth.jevp");ProDocument.saveProject(d,f);var reopened=ProDocument.openProject(f);
         check(reopened.result.width==360&&reopened.source.getWidth()==120&&UltraTraceTest.count(reopened.result)==UltraTraceTest.count(r),"Roundtrip");
         ProExport.svg(reopened,new File(dir,"smooth.svg"));ProExport.pdf(reopened,new File(dir,"smooth.pdf"));
-        SwingUtilities.invokeAndWait(()->{ProApp p=new ProApp();check(p.profile.getSelectedIndex()==8&&p.detail.getSelectedIndex()==3&&((Number)p.count.getValue()).intValue()==32,"Default");p.profile.setSelectedIndex(7);check(((Number)p.count.getValue()).intValue()==32&&p.detail.getSelectedIndex()==3,"V2.4 retained");p.profile.setSelectedIndex(6);check(((Number)p.count.getValue()).intValue()==32&&p.detail.getSelectedIndex()==3,"V2.3.1 retained");p.profile.setSelectedIndex(5);check(((Number)p.count.getValue()).intValue()==32&&p.detail.getSelectedIndex()==3,"Ultra mode retained");});
+        SwingUtilities.invokeAndWait(()->{ProApp p=new ProApp();check(p.profile.getSelectedIndex()==9&&p.detail.getSelectedIndex()==3&&((Number)p.count.getValue()).intValue()==32,"Default");p.profile.setSelectedIndex(7);check(((Number)p.count.getValue()).intValue()==32&&p.detail.getSelectedIndex()==3,"V2.4 retained");p.profile.setSelectedIndex(6);check(((Number)p.count.getValue()).intValue()==32&&p.detail.getSelectedIndex()==3,"V2.3.1 retained");p.profile.setSelectedIndex(5);check(((Number)p.count.getValue()).intValue()==32&&p.detail.getSelectedIndex()==3,"Ultra mode retained");});
         System.out.println("PASS: Smooth Curve, fine grid, true curves, colors, transparency, thin line, project, SVG/PDF, UI.");
     }
 }

@@ -53,7 +53,7 @@ public class ColorTraceTest {
         doc.result.layers.add(base);
         SwingUtilities.invokeAndWait(()->{
             ProApp.theme();ProApp app=new ProApp();
-            check(app.profile.getSelectedIndex()==8&&app.detail.getSelectedIndex()==3,"Smooth Curve default");
+            check(app.profile.getSelectedIndex()==9&&app.detail.getSelectedIndex()==3,"Contour Flow default");
             app.installDocument(doc,null,"Test");
             check(app.colorTraceButton.isEnabled(),"Single color available");
             ColorTracePanel panel=new ColorTracePanel(b,crop);panel.pickPixel(85,25);

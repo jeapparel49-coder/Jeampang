@@ -53,6 +53,9 @@ final class StudioTrace {
         return trace(input,w,h,colors,detail,false);
     }
     static VectorEngine.Result trace(int[] input,int w,int h,int colors,int detail,boolean smoothMode){
+        return trace(input,w,h,colors,detail,smoothMode,false);
+    }
+    static VectorEngine.Result trace(int[] input,int w,int h,int colors,int detail,boolean smoothMode,boolean flow){
         double scale=Math.max(1,Math.min(3,Math.min(Math.sqrt(3_200_000.0/((long)w*h)),4096.0/Math.max(w,h))));
         int ow=Math.max(w,(int)Math.floor(w*scale)),oh=Math.max(h,(int)Math.floor(h*scale));
         if(ow==w&&oh==h)return UltraTrace.trace(input,w,h,colors,detail);
@@ -70,7 +73,9 @@ final class StudioTrace {
             ids=UltraTrace.clean(ids,rgb,ow,oh,pal,detail);
             ids=RestoreTrace.fringe(ids,rgb,pal,ow,oh,light(pal[ink])<45&&chroma(pal[ink])<20?ink:-1);
             ids=VectorEngine.mergeTiny(ids,ow,oh,pal,detail,0,VectorEngine.Profile.RESTORE);
+            if(flow)ids=FlowTrace.flatten(ids,rgb,pal,ow,oh,detail);
             if(smoothMode){ids=SmoothTrace.clean(ids,rgb,pal,ow,oh,detail);ids=SmoothTrace.merge(ids,rgb,pal,ow,oh,detail);ids=SmoothTrace.clean(ids,rgb,pal,ow,oh,detail);ids=SmoothTrace.merge(ids,rgb,pal,ow,oh,detail);}
+            if(flow){ids=FlowTrace.flatten(ids,rgb,pal,ow,oh,detail);ids=SmoothTrace.merge(ids,rgb,pal,ow,oh,detail);}
         }
         VectorEngine.Result result=UltraTrace.traceLabels(rgb,ids,pal,ow,oh,detail,.6f,true,smoothMode);
         if(pal.length>2&&light(pal[ink])<45&&chroma(pal[ink])<20){
