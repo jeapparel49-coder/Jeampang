@@ -5,6 +5,9 @@ import java.util.ArrayList;
 final class InkTrace {
     private static final int[] DX={0,1,0,-1},DY={-1,0,1,0};
     static VectorEngine.Layer trace(int[] pix,int w,int h,int[] palette,int ink,int detail){
+        return trace(pix,w,h,palette,ink,detail,false);
+    }
+    static VectorEngine.Layer trace(int[] pix,int w,int h,int[] palette,int ink,int detail,boolean smooth){
         int color=palette[ink];
         int gw=w+2,gh=h+2,cw=w+1,ch=h+1;
         float[] field=new float[gw*gh];java.util.Arrays.fill(field,-255);
@@ -54,7 +57,7 @@ final class InkTrace {
                 }while(xx!=x||yy!=y||entry!=e);
                 double area=0;for(int i=0;i<ring.size();i++){VectorEngine.Point a=ring.get(i),b=ring.get((i+1)%ring.size());area+=(double)a.x*b.y-(double)b.x*a.y;}
                 if(ring.size()<3||Math.abs(area)<5.0)continue;
-                SharedCurve.append(layer,ring,new ArrayList<>(),detail);
+                if(smooth)SmoothTrace.append(layer,ring,new ArrayList<>(),detail);else SharedCurve.append(layer,ring,new ArrayList<>(),detail);
                 if(layer.contours>120000||layer.commands.size()>1000000)throw new IllegalArgumentException("Warna terlalu rumit. Kurangi toleransi atau pilih area lebih kecil.");
             }
         }

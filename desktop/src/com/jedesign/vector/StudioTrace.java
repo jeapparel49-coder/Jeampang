@@ -50,12 +50,15 @@ final class StudioTrace {
         return full;
     }
     static VectorEngine.Result trace(int[] input,int w,int h,int colors,int detail){
+        return trace(input,w,h,colors,detail,false);
+    }
+    static VectorEngine.Result trace(int[] input,int w,int h,int colors,int detail,boolean smoothMode){
         double scale=Math.max(1,Math.min(3,Math.min(Math.sqrt(3_200_000.0/((long)w*h)),4096.0/Math.max(w,h))));
         int ow=Math.max(w,(int)Math.floor(w*scale)),oh=Math.max(h,(int)Math.floor(h*scale));
         if(ow==w&&oh==h)return UltraTrace.trace(input,w,h,colors,detail);
         int[] smooth=UltraTrace.smooth(input,w,h),pal=palette(smooth,w,h,colors);
         if(pal.length==0)return new VectorEngine.Result(ow,oh);
-        BufferedImage src=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);src.setRGB(0,0,w,h,input,0,w);
+        BufferedImage src=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);src.setRGB(0,0,w,h,smoothMode?SmoothTrace.blend(input,smooth):input,0,w);
         BufferedImage dst=ProDocument.scale(src,ow,oh);int[] rgb=dst.getRGB(0,0,ow,oh,null,0,ow);
         int[] lut=new int[32768];
         for(int k=0;k<lut.length;k++)lut[k]=nearest(VectorEngine.rgb(((k>>10)&31)*8+4,((k>>5)&31)*8+4,(k&31)*8+4),pal);
@@ -67,10 +70,11 @@ final class StudioTrace {
             ids=UltraTrace.clean(ids,rgb,ow,oh,pal,detail);
             ids=RestoreTrace.fringe(ids,rgb,pal,ow,oh,light(pal[ink])<45&&chroma(pal[ink])<20?ink:-1);
             ids=VectorEngine.mergeTiny(ids,ow,oh,pal,detail,0,VectorEngine.Profile.RESTORE);
+            if(smoothMode){ids=SmoothTrace.clean(ids,rgb,pal,ow,oh,detail);ids=SmoothTrace.merge(ids,rgb,pal,ow,oh,detail);ids=SmoothTrace.clean(ids,rgb,pal,ow,oh,detail);ids=SmoothTrace.merge(ids,rgb,pal,ow,oh,detail);}
         }
-        VectorEngine.Result result=UltraTrace.traceLabels(rgb,ids,pal,ow,oh,detail,.6f,true);
+        VectorEngine.Result result=UltraTrace.traceLabels(rgb,ids,pal,ow,oh,detail,.6f,true,smoothMode);
         if(pal.length>2&&light(pal[ink])<45&&chroma(pal[ink])<20){
-            VectorEngine.Layer line=InkTrace.trace(rgb,ow,oh,pal,ink,detail);
+            VectorEngine.Layer line=InkTrace.trace(rgb,ow,oh,pal,ink,detail,smoothMode);
             if(line!=null)result.layers.add(line);
         }
         return result;

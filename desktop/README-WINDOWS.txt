@@ -1,4 +1,4 @@
-JE DESIGN VECTOR PRO - WINDOWS EDITION 2.4
+JE DESIGN VECTOR PRO - WINDOWS EDITION 2.5
 ===================================================
 Target: Windows 10/11 64-bit (x64). Desktop portable, tanpa emulator.
 Setelah build Windows berhasil, folder berisi EXE dan runtime Java.
@@ -9,6 +9,15 @@ dengan sertifikat kode. Unduh hanya dari build repositori Anda sendiri.
 Tidak perlu mematikan antivirus.
 
 CARA PAKAI
+- V2.5: Smooth Curve (low-res), mode awal (32 warna / Maksimum).
+  Pakai gambar asli; tidak perlu diperbesar atau Enhancer terlebih dahulu.
+  Filter warna dekat dan penggabungan komponen kecil mengurangi bercak.
+  Kurva kuadratik bersama memiliki toleransi lebih longgar, menjaga titik
+  pertemuan warna, serta mendeteksi sudut pada dua skala. Hasil lebih
+  sederhana untuk ilustrasi/logo, tetapi detail kecil dan shading dapat
+  berubah. Untuk kesetiaan warna, pilih kembali Studio Precision V2.4.
+  Kisi maksimum sama dengan V2.4; pada gambar besar kembali ke Ultra.
+  Tidak ada upload/AI selama tracing. Periksa hasil zoom dan cetak.
 - V2.4: Studio Precision (low-res), mode awal baru: 32 warna / Maksimum.
   Buka gambar asli; tidak perlu diperbesar sebelumnya. Palet menyisihkan
   slot untuk tinta hitam dan abu-abu gelap agar tidak bergeser ke warna
